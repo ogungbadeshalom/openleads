@@ -1,39 +1,39 @@
 {
   "version": "5.6.1",
-  "date": "2026-12-10",
+  "date": "2026-12-11",
   "count_per_query": 10,
   "repeat": 1,
   "totals": {
-    "leads": 109,
-    "people": 61,
-    "found": 60,
-    "pattern": 2,
-    "guessed": 47,
-    "junk_names": 3,
+    "leads": 115,
+    "people": 75,
+    "found": 49,
+    "pattern": 3,
+    "guessed": 63,
+    "junk_names": 1,
     "queries": 13,
     "queries_with_results": 13,
-    "fill_rate": 0.838,
-    "evidence_rate": 0.569,
-    "junk_rate": 0.049,
-    "median_seconds": 45.0
+    "fill_rate": 0.885,
+    "evidence_rate": 0.452,
+    "junk_rate": 0.013,
+    "median_seconds": 14.6
   },
   "queries": [
     {
       "query": "dentists in Austin",
       "leads": 10,
-      "people": 2,
-      "found": 8,
+      "people": 4,
+      "found": 6,
       "pattern": 0,
-      "guessed": 2,
+      "guessed": 4,
       "junk_names": 0,
-      "seconds": 47.6,
+      "seconds": 61.0,
       "error": "",
       "sample": [
-        " <info@kcdentalaustin.com> \u00b7 KC Dental",
-        " <austin@blvddentistry.com> \u00b7 BLVD Dentistry & Orthodontics",
-        "Jaleesa Dandridge <jaleesa.dandridge@blvddentistry.com> \u00b7 BLVD Dentistry & Orthodontics"
+        " <ctpd@ctpdkid.com> \u00b7 Central Texas Pediatric Dentistry",
+        " <smile@canvasdental.com> \u00b7 Canvas Dental",
+        " <austin@blvddentistry.com> \u00b7 BLVD Dentistry & Orthodontics"
       ],
-      "notes": "10/10 leads in 47.6s \u00b7 local degraded",
+      "notes": "10/10 leads in 61.0s \u00b7 local degraded",
       "sources": {
         "local": "degraded"
       },
@@ -45,58 +45,59 @@
         10
       ],
       "seconds_range": [
-        47.6,
-        47.6,
-        47.6
+        61.0,
+        61.0,
+        61.0
       ]
     },
     {
       "query": "marketing agencies in Miami",
-      "leads": 10,
-      "people": 8,
-      "found": 3,
+      "leads": 9,
+      "people": 7,
+      "found": 2,
       "pattern": 0,
       "guessed": 7,
       "junk_names": 0,
-      "seconds": 41.9,
+      "seconds": 21.4,
       "error": "",
       "sample": [
         " <office@missionmorph.com> \u00b7 Mission Morph",
         "Valentin Madzharov <valentin.madzharov@missionmorph.com> \u00b7 Mission Morph",
         "Juan E. Galvan <juan.galvan@kobedigital.com> \u00b7 Kobe Digital"
       ],
-      "notes": "10/10 leads in 41.9s \u00b7 local degraded",
+      "notes": "9/10 leads in 21.4s \u00b7 sources ran out of results \u00b7 local degraded",
       "sources": {
         "local": "degraded"
       },
-      "problem": "",
+      "problem": "local: degraded \u2014 overpass.private.coffee: JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
       "repeat": 1,
       "leads_range": [
-        10,
-        10,
-        10
+        9,
+        9,
+        9
       ],
       "seconds_range": [
-        41.9,
-        41.9,
-        41.9
+        21.4,
+        21.4,
+        21.4
       ]
     },
     {
       "query": "law firms in London",
-      "leads": 2,
-      "people": 1,
-      "found": 1,
+      "leads": 9,
+      "people": 7,
+      "found": 2,
       "pattern": 0,
-      "guessed": 1,
+      "guessed": 7,
       "junk_names": 0,
-      "seconds": 64.9,
+      "seconds": 14.6,
       "error": "",
       "sample": [
-        "Nathan Woodcock <nathan.woodcock@woodcocklaw.co.uk> \u00b7 Woodcock Law & Notary Public",
-        " <enquiries@morrisonspowart.com> \u00b7 Morrison Spowart Solicitors"
+        " <cwj@cwj.co.uk> \u00b7 Clarkson Wright and Jakes",
+        " <info@twmsolicitors.com> \u00b7 twm solicitors",
+        "Matt Melhuish <matt.melhuish@hja.net> \u00b7 Hodge, Jones and Allen"
       ],
-      "notes": "2/10 leads in 64.8s \u00b7 time budget reached \u00b7 local degraded \u00b7 companies empty \u00b7 edgar failed",
+      "notes": "9/10 leads in 14.6s \u00b7 sources ran out of results \u00b7 local degraded \u00b7 companies empty \u00b7 edgar failed",
       "sources": {
         "local": "degraded",
         "companies": "empty",
@@ -105,64 +106,64 @@
       "problem": "edgar: failed \u2014 www.sec.gov: HTTP 403 (rate-limited or forbidden)",
       "repeat": 1,
       "leads_range": [
-        2,
-        2,
-        2
+        9,
+        9,
+        9
       ],
       "seconds_range": [
-        64.9,
-        64.9,
-        64.9
+        14.6,
+        14.6,
+        14.6
       ]
     },
     {
       "query": "accountants in Toronto",
-      "leads": 6,
-      "people": 0,
-      "found": 6,
+      "leads": 3,
+      "people": 3,
+      "found": 0,
       "pattern": 0,
-      "guessed": 0,
+      "guessed": 3,
       "junk_names": 0,
-      "seconds": 58.1,
+      "seconds": 5.0,
       "error": "",
       "sample": [
-        " <support@liquiditycurve.com> \u00b7 Liquidity Curve Systems Inc",
-        " <info@firptacanada.ca> \u00b7 FIRPTA CANADA",
-        " <info@valuecorp.ca> \u00b7 Ayoub Alam Mohammad"
+        "Richard Clarke <richard.clarke@deethco.com> \u00b7 Deeth & Co. LLP Chartered Accountants",
+        "Stephen Deeth <stephen.deeth@deethco.com> \u00b7 Deeth & Co. LLP Chartered Accountants",
+        "Richard Krummenacher <richard.krummenacher@deethco.com> \u00b7 Deeth & Co. LLP Chartered Accountants"
       ],
-      "notes": "6/10 leads in 58.1s \u00b7 sources ran out of results \u00b7 local degraded",
+      "notes": "3/10 leads in 5.0s \u00b7 sources ran out of results \u00b7 local degraded",
       "sources": {
         "local": "degraded"
       },
       "problem": "local: degraded \u2014 overpass\u2192nominatim (all mirrors paused after recent failures)",
       "repeat": 1,
       "leads_range": [
-        6,
-        6,
-        6
+        3,
+        3,
+        3
       ],
       "seconds_range": [
-        58.1,
-        58.1,
-        58.1
+        5.0,
+        5.0,
+        5.0
       ]
     },
     {
       "query": "software companies in Berlin",
       "leads": 10,
-      "people": 3,
-      "found": 7,
+      "people": 2,
+      "found": 8,
       "pattern": 0,
-      "guessed": 3,
+      "guessed": 2,
       "junk_names": 0,
-      "seconds": 42.8,
+      "seconds": 21.6,
       "error": "",
       "sample": [
-        " <info@imc-tm.de> \u00b7 imc Test & Measurement GmbH",
-        " <info@sieben-siebzig.de> \u00b7 Sieben&Siebzig",
-        " <buero@bergemann-gartenbau.de> \u00b7 Garten-, Landschafts- und Sportplatzbau Christian Bergemann"
+        " <info@030-datenrettung.de> \u00b7 030 Datenrettung Berlin GmbH",
+        "Markus Jahn <markus.jahn@030-datenrettung.de> \u00b7 030 Datenrettung Berlin GmbH",
+        "Frank Johns <frank.johns@030-datenrettung.de> \u00b7 030 Datenrettung Berlin GmbH"
       ],
-      "notes": "10/10 leads in 42.8s \u00b7 local degraded \u00b7 companies empty \u00b7 edgar failed",
+      "notes": "10/10 leads in 21.6s \u00b7 local degraded \u00b7 companies empty \u00b7 edgar failed",
       "sources": {
         "local": "degraded",
         "companies": "empty",
@@ -176,27 +177,27 @@
         10
       ],
       "seconds_range": [
-        42.8,
-        42.8,
-        42.8
+        21.6,
+        21.6,
+        21.6
       ]
     },
     {
       "query": "gyms in Sydney",
       "leads": 10,
-      "people": 4,
-      "found": 6,
+      "people": 7,
+      "found": 3,
       "pattern": 0,
-      "guessed": 4,
+      "guessed": 7,
       "junk_names": 0,
-      "seconds": 45.0,
+      "seconds": 38.1,
       "error": "",
       "sample": [
-        " <info@indoorclimbing.com.au> \u00b7 Sydney Indoor Climbing Gym St Peter\u2019s",
-        " <lanecove@9degrees.com.au> \u00b7 9 Degrees Lane Cove",
-        " <renee@velvetsteel.com.au> \u00b7 Velvet Steel Health & Performance"
+        " <rockdale@fernwoodfitness.com.au> \u00b7 Fernwood Fitness",
+        " <hotbodztarenpoint@gmail.com> \u00b7 Hotbodz",
+        " <nbisc@indoorsports.net.au> \u00b7 Northern Beaches Indoor Sports Centre"
       ],
-      "notes": "10/10 leads in 45.0s \u00b7 local degraded",
+      "notes": "10/10 leads in 38.1s \u00b7 local degraded",
       "sources": {
         "local": "degraded"
       },
@@ -208,9 +209,9 @@
         10
       ],
       "seconds_range": [
-        45.0,
-        45.0,
-        45.0
+        38.1,
+        38.1,
+        38.1
       ]
     },
     {
@@ -221,14 +222,14 @@
       "pattern": 0,
       "guessed": 8,
       "junk_names": 1,
-      "seconds": 30.6,
+      "seconds": 10.7,
       "error": "",
       "sample": [
         " <recruiting@albert.com> \u00b7 ALBERT",
         "Aryah Oztanir <aryah.oztanir@o11.ai> \u00b7 o11",
         " <roman@altfunding.com> \u00b7 Alternative Funding Group (AFG)"
       ],
-      "notes": "10/10 leads in 30.6s \u00b7 yc ok \u00b7 hn ok",
+      "notes": "10/10 leads in 10.7s \u00b7 yc ok \u00b7 hn ok",
       "sources": {
         "yc": "ok",
         "hn": "ok"
@@ -241,27 +242,27 @@
         10
       ],
       "seconds_range": [
-        30.6,
-        30.6,
-        30.6
+        10.7,
+        10.7,
+        10.7
       ]
     },
     {
       "query": "AI startup founders",
       "leads": 10,
-      "people": 5,
-      "found": 7,
+      "people": 6,
+      "found": 4,
       "pattern": 0,
-      "guessed": 3,
-      "junk_names": 2,
-      "seconds": 14.3,
+      "guessed": 6,
+      "junk_names": 0,
+      "seconds": 5.2,
       "error": "",
       "sample": [
-        "Joohyun (CJ) Cha <joohyun.cha@dawnxr.com> \u00b7 Dawn Industries",
-        " <recruiting@albert.com> \u00b7 ALBERT",
-        "Andrew Peek <andrew@tilt.io> \u00b7 Tilt (f.k.a. Delphia)"
+        "Rajaram Srinivasan <rajaram.srinivasan@getunbound.ai> \u00b7 Unbound",
+        "Dillon Erb <dillon.erb@becomeautonomous.com> \u00b7 Autonomous Technologies Group",
+        "Ibrahim Rabbani <ibrahim.rabbani@zibralabs.ai> \u00b7 Zibra Labs"
       ],
-      "notes": "10/10 leads in 14.3s \u00b7 yc ok \u00b7 hn ok",
+      "notes": "10/10 leads in 5.2s \u00b7 yc ok \u00b7 hn ok",
       "sources": {
         "yc": "ok",
         "hn": "ok"
@@ -274,27 +275,27 @@
         10
       ],
       "seconds_range": [
-        14.3,
-        14.3,
-        14.3
+        5.2,
+        5.2,
+        5.2
       ]
     },
     {
       "query": "rust developers in Berlin",
       "leads": 10,
       "people": 10,
-      "found": 8,
+      "found": 6,
       "pattern": 0,
-      "guessed": 2,
+      "guessed": 4,
       "junk_names": 0,
-      "seconds": 52.5,
+      "seconds": 2.6,
       "error": "",
       "sample": [
         "Rust Saiargaliev <rust.saiargaliev@amureki.me> \u00b7 octoenergy",
         "James Munns <james@onevariable.com> \u00b7 oxidecomputer",
         "Orhun Parmaks\u0131z <orhunparmaksiz@gmail.com> \u00b7 ratatui | @jetbrains | @archlinux"
       ],
-      "notes": "10/10 leads in 52.5s \u00b7 github ok",
+      "notes": "10/10 leads in 2.6s \u00b7 github ok",
       "sources": {
         "github": "ok"
       },
@@ -306,9 +307,9 @@
         10
       ],
       "seconds_range": [
-        52.5,
-        52.5,
-        52.5
+        2.6,
+        2.6,
+        2.6
       ]
     },
     {
@@ -319,14 +320,14 @@
       "pattern": 0,
       "guessed": 10,
       "junk_names": 0,
-      "seconds": 45.7,
+      "seconds": 8.4,
       "error": "",
       "sample": [
         "J. Edward Hu <j.hu@microsoft.com> \u00b7 Microsoft (United States)",
         "Yelong Shen <yelong.shen@microsoft.com> \u00b7 Microsoft (United States)",
         "Phillip Wallis <phillip.wallis@microsoft.com> \u00b7 Microsoft (United States)"
       ],
-      "notes": "10/10 leads in 45.7s \u00b7 openalex ok",
+      "notes": "10/10 leads in 8.4s \u00b7 openalex ok",
       "sources": {
         "openalex": "ok"
       },
@@ -338,9 +339,9 @@
         10
       ],
       "seconds_range": [
-        45.7,
-        45.7,
-        45.7
+        8.4,
+        8.4,
+        8.4
       ]
     },
     {
@@ -351,14 +352,14 @@
       "pattern": 2,
       "guessed": 0,
       "junk_names": 0,
-      "seconds": 5.7,
+      "seconds": 1.5,
       "error": "",
       "sample": [
         "Jane Diaz <jane.diaz@stripe.com> \u00b7 stripe.com",
         " <sales@stripe.com> \u00b7 stripe.com",
         "Patrick Collison <patrick.collison@stripe.com> \u00b7 stripe.com"
       ],
-      "notes": "4/10 leads in 5.7s \u00b7 sources ran out of results \u00b7 domains ok",
+      "notes": "4/10 leads in 1.6s \u00b7 sources ran out of results \u00b7 domains ok",
       "sources": {
         "domains": "ok"
       },
@@ -370,59 +371,27 @@
         4
       ],
       "seconds_range": [
-        5.7,
-        5.7,
-        5.7
+        1.5,
+        1.5,
+        1.5
       ]
     },
     {
       "query": "real estate agents in Chicago",
-      "leads": 7,
-      "people": 4,
-      "found": 3,
-      "pattern": 0,
+      "leads": 10,
+      "people": 7,
+      "found": 5,
+      "pattern": 1,
       "guessed": 4,
       "junk_names": 0,
-      "seconds": 53.7,
+      "seconds": 14.8,
       "error": "",
       "sample": [
-        " <helaine@chicagocondofinder.com> \u00b7 Chicago Condo Finder",
+        " <info@fultongrace.com> \u00b7 Fulton Grace Realty",
         " <contact@cityhabitatchicago.com> \u00b7 City Habitat",
         "Patrick Harrington <patrick.harrington@becknellindustrial.com> \u00b7 Becknell Industrial"
       ],
-      "notes": "7/10 leads in 53.7s \u00b7 sources ran out of results \u00b7 local degraded",
-      "sources": {
-        "local": "degraded"
-      },
-      "problem": "local: degraded \u2014 overpass-api.de: HTTP 502",
-      "repeat": 1,
-      "leads_range": [
-        7,
-        7,
-        7
-      ],
-      "seconds_range": [
-        53.7,
-        53.7,
-        53.7
-      ]
-    },
-    {
-      "query": "plumbers in Denver",
-      "leads": 10,
-      "people": 3,
-      "found": 7,
-      "pattern": 0,
-      "guessed": 3,
-      "junk_names": 0,
-      "seconds": 31.7,
-      "error": "",
-      "sample": [
-        " <spike@goldenspikeroofing.com> \u00b7 Golden Spike Roofing Inc",
-        "Christie Gorman-McCarthy <christie.gormanmccarthy@goldenspikeroofing.com> \u00b7 Golden Spike Roofing Inc",
-        "Melissa Schulte <melissa.schulte@goldenspikeroofing.com> \u00b7 Golden Spike Roofing Inc"
-      ],
-      "notes": "10/10 leads in 31.7s \u00b7 local degraded",
+      "notes": "10/10 leads in 14.8s \u00b7 local degraded",
       "sources": {
         "local": "degraded"
       },
@@ -434,9 +403,41 @@
         10
       ],
       "seconds_range": [
-        31.7,
-        31.7,
-        31.7
+        14.8,
+        14.8,
+        14.8
+      ]
+    },
+    {
+      "query": "plumbers in Denver",
+      "leads": 10,
+      "people": 1,
+      "found": 9,
+      "pattern": 0,
+      "guessed": 1,
+      "junk_names": 0,
+      "seconds": 32.0,
+      "error": "",
+      "sample": [
+        " <spike@goldenspikeroofing.com> \u00b7 Golden Spike Roofing Inc",
+        " <info@abacuscabinetry.com> \u00b7 Abacus Cabinetry, Inc.",
+        " <info@skyyguard.com> \u00b7 Skyyguard"
+      ],
+      "notes": "10/10 leads in 32.0s \u00b7 local degraded",
+      "sources": {
+        "local": "degraded"
+      },
+      "problem": "",
+      "repeat": 1,
+      "leads_range": [
+        10,
+        10,
+        10
+      ],
+      "seconds_range": [
+        32.0,
+        32.0,
+        32.0
       ]
     }
   ]
