@@ -129,6 +129,16 @@ def ask_plan(db, p):
         raise ValueError("type what you want first")
     if len(text) > 2000:
         raise ValueError("that request is too long")
+    from openleads import cli_customers, cli_named
+    named_site = cli_named.named_request(text)
+    if named_site:
+        return _named_answer(named_site)
+    like = cli_customers.like_request(text)
+    if like:
+        return _customers_plan(text, *like, like=True)
+    site = cli_customers.from_request(text)
+    if site:
+        return _customers_plan(text, *site)
     if ask.is_question(text):
         reply = ask.question(text, db)
         if reply:
@@ -150,6 +160,10 @@ def ask_run(db, p, emit):
     if plan is None:
         emit({"type": "error", "message": "That plan is gone. Ask again to get a fresh one."})
         return
+    from openleads import customers
+    if isinstance(plan, customers.CustomerPlan):
+        _customers_run(db, plan, emit)
+        return
     if plan.kind == "unsupported":
         emit({"type": "error", "message": f"Use: {plan.suggestion}"})
         return
@@ -160,6 +174,120 @@ def ask_run(db, p, emit):
     result = ask.run_plan(plan, live=False, db=db, emit=emit)
     emit({"type": "done", "result": result, "answer": ask.answer(result, web=True),
           "counts": _today_counts(db)})
+
+
+CUSTOMERS_PER_BUYER = 10
+
+
+def _read_named(domain: str):
+    from openleads import named
+    from openleads.cache.store import Cache
+    cache = Cache()
+    try:
+        return named.read(domain, cache=cache)
+    finally:
+        cache.close()
+
+
+def _named_answer(domain: str) -> dict:
+    """"who uses linear.app": the customers that site names, each with its source."""
+    res = _read_named(domain)
+    if res.error:
+        return {"kind": "answer", "answer": f"{res.error.capitalize()}. Some sites block "
+                                            "automated reads."}
+    if not res.names:
+        return {"kind": "answer", "answer": (
+            f"{res.site} doesn't name any customers that OpenLeads can read, on its homepage"
+            + (" or customers page" if len(res.pages) > 1 else "")
+            + ". Logos drawn without a name can't be read.")}
+    sites = sum(1 for n in res.names if n.domain)
+    return {"kind": "answer", "named": res.to_dict(), "answer": (
+        f"{res.site} names {len(res.names)} customers on its site, {sites} with a website: "
+        "linked from the case study or logo, the name itself, or that site's own title. "
+        "Nothing is saved until you say so.")}
+
+
+@route(POST, "/api/named/save")
+def named_save(db, p):
+    """Save the customers a site names (the ones with a website) as companies on a list."""
+    from openleads import customers, named
+    domain = customers.clean_domain(str(p.get("site") or ""))
+    if not domain:
+        raise ValueError("which site?")
+    res = _read_named(domain)
+    if not res.names:
+        raise ValueError(res.error or f"{domain} names no customers that can be read")
+    return named.save(res, db)
+
+
+def _customers_plan(text: str, domain: str, place: str, like: bool = False) -> dict:
+    """"find customers for acme.com": read the site, show who buys it with quotes.
+    "find more like acme.com": what kind of business it is, and more of them."""
+    from openleads import customers
+    from openleads.cache.store import Cache
+    cache = Cache()
+    try:
+        plan = customers.lookalike(domain, place=place, cache=cache) if like else \
+            customers.plan(domain, place=place, use_model=True, cache=cache)
+    finally:
+        cache.close()
+    if plan.error:
+        return {"kind": "answer", "answer": (
+            f"I couldn't read {domain}. Some sites block automated reads. Describe the "
+            "business instead, like \"dentists in Austin\".")}
+    if like and not plan.audiences:
+        return {"kind": "answer", "answer": (
+            f"I couldn't tell what kind of business {domain} is from its site. Describe it "
+            "instead, like \"dentists in Austin\".")}
+    steps = [f"Find {CUSTOMERS_PER_BUYER} {'more ' if like else ''}{a.search}, deliverable "
+             "emails only" for a in plan.runnable()]
+    if steps:
+        steps.append(f"Save them to the list \u201c{customers.plan_list(plan)}\u201d")
+    notes = list(plan.notes)
+    if any(a.needs_place for a in plan.audiences):
+        notes = [n for n in notes if not n.startswith("Local businesses need a place")]
+        ask_again = f"more like {domain} in Austin" if like else f"customers for {domain} in Austin"
+        notes.append(f"Local businesses need a place. Ask again with one: "
+                     f"\u201c{ask_again}\u201d.")
+    shown = {"text": text, "kind": "customers", "steps": steps, "confirm": False,
+             "suggestion": "", "schedule": "", "by": plan.by, "needs_yes": False,
+             "product": plan.product, "notes": notes, "site": plan.domain, "like": like,
+             "buyers": [{"who": a.who, "search": a.search, "quote": a.quote,
+                         "needs_place": a.needs_place} for a in plan.audiences]}
+    return {"kind": "plan", "id": _keep_plan(plan), "plan": shown,
+            "runnable": bool(plan.runnable())}
+
+
+def _customers_run(db, plan, emit) -> None:
+    from openleads import customers
+    from openleads.cache.store import Cache
+
+    def progress(kind, payload):
+        if kind == "audience":
+            emit({"type": "phase", "message": f"Looking for {payload.search}"})
+        elif kind == "phase":
+            emit({"type": "phase", "message": str(payload)})
+        elif kind == "lead":
+            emit({"type": "lead"})
+
+    cache = Cache()
+    try:
+        res = customers.find(plan, CUSTOMERS_PER_BUYER, cache=cache, db=db,
+                             on_progress=progress)
+    finally:
+        cache.close()
+    leads = res["leads"]
+    parts = [f"{n} {who}" for who, n in res["by_audience"].items() if n]
+    name = customers.plan_list(plan)
+    answer = (f"Found {len(leads)} {'person' if len(leads) == 1 else 'people'}: "
+              f"{', '.join(parts)}. They're in the list \u201c{name}\u201d." if leads else
+              "Nobody came back this time. Try another place, or describe your customer "
+              "in your own words.")
+    result = {"ok": bool(leads), "leads": len(leads),
+              "verified": sum(1 for x in leads if getattr(x, "tier", "") == "safe"),
+              "drafts_waiting": 0, "sent": 0, "workflow": "", "message": "",
+              "list": name if leads else ""}
+    emit({"type": "done", "result": result, "answer": answer, "counts": _today_counts(db)})
 
 
 @route(GET, "/api/today/line")
@@ -292,6 +420,178 @@ def people_update(db, p):
         raise ValueError("no such contact")
     scoring.rescore(db, [row["email"]])
     return {"ok": True, "contact": people.get(db, row["email"])}
+
+
+@route(GET, "/api/people/receipt")
+def people_receipt(db, p):
+    """Everything kept about one person, and the same as a reply you can send them."""
+    from openleads.outreach import glassbox
+    r = glassbox.receipt(db, p.get("email") or "")
+    if r is None:
+        raise ValueError("no such contact")
+    return {"receipt": r, "text": glassbox.receipt_text(r)}
+
+
+@route(POST, "/api/people/erase")
+def people_erase(db, p):
+    """Delete everything about one person and never add them again."""
+    from openleads.outreach import glassbox
+    email = str(p.get("email") or "").strip().lower()
+    if "@" not in email:
+        raise ValueError("an email address is required")
+    return {"ok": True, **glassbox.erase(db, email)}
+
+
+@route(GET, "/api/signals")
+def signals_recent(db, p):
+    """Recent signals with their evidence."""
+    from openleads import signals
+    from openleads.signals import act
+    rows = signals.recent(db, limit=int(p.get("limit") or 30), kind=str(p.get("kind") or ""))
+    waiting = act.waiting_by_signal(db)
+    for r in rows:
+        r["drafts_waiting"] = waiting.get(r["id"], 0)
+    counts = {r["kind"]: r["n"] for r in db.query("SELECT kind, COUNT(*) AS n FROM signals "
+                                                  "GROUP BY kind")}
+    return {"signals": rows, "unseen": signals.unseen(db), "counts": counts}
+
+
+@route(POST, "/api/signals/draft")
+def signals_draft(db, p):
+    """Draft emails about one signal to the people saved there; they wait in Today."""
+    from openleads.signals import act
+    out = act.draft(db, p.get("id"), limit=min(10, int(p.get("limit") or act.LIMIT)))
+    return {**out, "counts": _today_counts(db)}
+
+
+@route(POST, "/api/signals/seen")
+def signals_seen(db, p):
+    from openleads import signals
+    return {"ok": True, "marked": signals.mark_seen(db)}
+
+
+@route(POST, "/api/signals/openings")
+def signals_openings(db, p):
+    """Places newly added to the map, e.g. {"search": "gyms in Austin", "days": 7}."""
+    from openleads.signals import openings
+    try:
+        out = openings.check(db, str(p.get("search") or ""), days=int(p.get("days") or 7))
+    except OSError as e:
+        raise ValueError(str(e)) from None
+    return {"ok": True, **out}
+
+
+@route(POST, "/api/signals/stack")
+def signals_stack(db, p):
+    """Re-check the companies' websites for tool changes."""
+    from openleads.signals import stack
+    return {"ok": True, **stack.check(db, domains=p.get("domains") or None)}
+
+
+@route(POST, "/api/signals/hiring")
+def signals_hiring(db, p):
+    """Look at the companies' public job boards for new postings."""
+    from openleads.signals import hiring
+    return {"ok": True, **hiring.check(db, domains=p.get("domains") or None)}
+
+
+@route(POST, "/api/signals/new-sites")
+def signals_new_sites(db, p):
+    """Look up the companies' domains in the certificate logs for new sites."""
+    from openleads.signals import certs
+    return {"ok": True, **certs.check(db, domains=p.get("domains") or None)}
+
+
+@route(POST, "/api/signals/repos")
+def signals_repos(db, p):
+    """Look for new public repos at the companies' GitHub organizations."""
+    from openleads.signals import building
+    return {"ok": True, **building.check(db, domains=p.get("domains") or None)}
+
+
+@route(POST, "/api/signals/customers")
+def signals_customers(db, p):
+    """Re-read the sites watched with customers-of for customers they newly name."""
+    from openleads.signals import rivals
+    return {"ok": True, **rivals.check(db, sites=p.get("domains") or None)}
+
+
+@route(POST, "/api/named/watch")
+def named_watch(db, p):
+    """Watch a site for customers it newly names; what it names now is the start."""
+    from openleads import customers
+    from openleads.signals import rivals
+    domain = customers.clean_domain(str(p.get("site") or ""))
+    if not domain:
+        raise ValueError("which site?")
+    res = _read_named(domain)
+    if res.error:
+        raise ValueError(res.error)
+    rivals.watch(db, res)
+    return {"ok": True, "site": domain, "names": len(res.names), "watched": rivals.watched(db)}
+
+
+@route(GET, "/api/signals/digest")
+def signals_digest_preview(db, p):
+    """What the next digest would say, and where it would go."""
+    from openleads import settings
+    from openleads.signals import digest
+    rows = digest.pending(db)
+    url = settings.get("notify_webhook") or ""
+    return {"webhook": digest.flavor(url) if url else "", "on": bool(settings.get("signals_digest")),
+            "hour": int(settings.get("signals_digest_hour") or 0),
+            **(digest.compose(rows) if rows else {"title": "", "text": "", "count": 0})}
+
+
+@route(POST, "/api/signals/digest")
+def signals_digest_send(db, p):
+    """Post the digest now (to ``url`` if given, else notify_webhook)."""
+    from openleads.signals import digest
+    return {"ok": True, **digest.send(db, url=(p.get("url") or "").strip())}
+
+
+@route(POST, "/api/signals/news")
+def signals_news(db, p):
+    """Ask Hacker News about the companies' sites: launches and front-page stories."""
+    from openleads.signals import news
+    return {"ok": True, **news.check(db, domains=p.get("domains") or None)}
+
+
+@route(GET, "/api/autopilot")
+def autopilot_status(db, p):
+    """The constitution in force, today's budget, and the ledger with its chain check."""
+    from openleads.autopilot import constitution, ledger
+    return {**constitution.status(db),
+            "entries": ledger.recent(db, limit=int(p.get("limit") or 25))}
+
+
+@route(POST, "/api/autopilot/init")
+def autopilot_init(db, p):
+    """Write the starter constitution.toml; an existing file is never replaced."""
+    from openleads.autopilot import constitution
+    path = constitution.path()
+    if path.exists():
+        raise ValueError(f"{path} already exists; edit it there")
+    path.write_text(constitution.STARTER, encoding="utf-8")
+    return {"ok": True, **constitution.status(db)}
+
+
+@route(GET, "/api/commons")
+def commons_status(db, p):
+    """How many Commons formats this workspace holds, and what it could share."""
+    from openleads import commons
+    return {**commons.status(db), "export": commons.export_summary(db)}
+
+
+@route(POST, "/api/commons/pull")
+def commons_pull(db, p):
+    """Download the Commons. On failure what was there stays."""
+    from openleads import commons
+    try:
+        out = commons.pull(db)
+    except OSError as e:
+        raise ValueError(f"couldn't reach the Commons: {e}") from None
+    return {"ok": True, **out, **commons.status(db)}
 
 
 @route(POST, "/api/people/tags")
@@ -924,11 +1224,47 @@ def scoring_explain(db, p):
     lead = db.get_lead(p.get("email") or "")
     if not lead:
         raise ValueError("no such contact")
-    acc = db.query_one("SELECT technologies FROM accounts WHERE domain=?", (lead["domain"],))
-    techs = [t for t in ((acc or {}).get("technologies") or "").split("|") if t]
-    score, parts = scoring.explain(lead, scoring.get_model(db), techs)
+    techs, wanted = scoring.account_context(db, [lead["domain"]])
+    score, parts = scoring.explain(lead, scoring.get_model(db), techs.get(lead["domain"]),
+                                   wanted.get(lead["domain"]))
     return {"score": score, "grade": scoring.grade(score),
             "reasons": [{"reason": r, "points": pts} for r, pts in parts]}
+
+
+@route(POST, "/api/outreach-txt/check")
+def outreach_txt_check(db, p):
+    """Fetch a domain's outreach.txt now, keep the reading, and explain it. With
+    ``email``, also what would happen to a cold email to that person."""
+    from openleads.cache.store import Cache
+    from openleads.outreach import outreach_txt as ot
+    from openleads.workspace import scoring
+    email = str(p.get("email") or "").strip().lower()
+    domain = str(p.get("domain") or "").strip().lower() or ot.domain_of(email)
+    if not domain:
+        raise ValueError("domain is required")
+    cache = Cache()
+    try:
+        try:
+            f = ot.lookup(domain, cache=cache, refresh=p.get("refresh", True) is not False,
+                          strict=True)
+        except ot.Unreachable as e:
+            return {"domain": domain, "found": False, "unreachable": str(e),
+                    "explain": [f"Couldn't reach {domain} ({e}). Cold email goes ahead as if "
+                                "there's no file, and OpenLeads checks again next time."]}
+    finally:
+        cache.close()
+    ot.remember(db, domain, f)
+    return ot.report(f, domain, db=db, to=email, message=scoring.pitch_text())
+
+
+@route(POST, "/api/outreach-txt/render")
+def outreach_txt_render(db, p):
+    """Write an outreach.txt from a form: {policy, contacts, wanted, unwanted, ...}."""
+    from openleads.outreach import outreach_txt as ot
+    fields = p.get("fields") or p
+    text = ot.render(fields)
+    f = ot.parse(text, domain=str(fields.get("domain") or ""))
+    return {"text": text, "explain": ot.explain(f) if f else []}
 
 
 @route(POST, "/api/import/preview")

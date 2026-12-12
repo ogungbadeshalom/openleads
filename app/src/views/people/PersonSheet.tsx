@@ -15,6 +15,9 @@ import type { Activity, Person, Task } from "~/lib/types";
 import { useApi } from "~/lib/use-api";
 import { cn } from "~/lib/utils";
 
+import { GlassBox } from "./GlassBox";
+import { OutreachTxt, type OutreachView } from "./OutreachTxt";
+
 interface Detail {
   contact: Person;
   reasons?: { label: string; points: number }[];
@@ -22,8 +25,10 @@ interface Detail {
   tasks: Task[];
   deals: { id: number; name: string; stage: string; amount: number }[];
   enrollments: { sequence_name?: string; status: string; step?: number }[];
-  suppressed: boolean | null | Record<string, unknown>;
+  suppressed: string | null;
+  footer?: string;
   timeline: Activity[];
+  outreach?: OutreachView | null;
 }
 
 function Fact({ icon: Icon, children }: { icon: typeof PhoneIcon; children: React.ReactNode }) {
@@ -43,7 +48,13 @@ function Heading({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-2 text-xs font-medium text-muted-foreground">{children}</h3>;
 }
 
-function Content({ email, onChanged }: { email: string; onChanged: () => void }) {
+const SUPPRESSED: Record<string, string> = {
+  "asked to unsubscribe": "Unsubscribed",
+  "asked to be erased": "Asked to be erased",
+  bounced: "Bounced",
+};
+
+function Content({ email, onChanged, onClose }: { email: string; onChanged: () => void; onClose: () => void }) {
   const meta = useMeta();
   const detail = useApi<Detail>(`/api/people/get?email=${encodeURIComponent(email)}`);
   const [note, setNote] = useState("");
@@ -99,7 +110,11 @@ function Content({ email, onChanged }: { email: string; onChanged: () => void })
         <Pick label="Stage" value={c.stage} onChange={setStage} options={stages} />
         <span className="text-xs text-muted-foreground">Fit {c.fit_score} of 100</span>
         {c.tier === "risky" && <span className="text-xs text-warning-foreground">Risky address</span>}
-        {detail.data.suppressed && <span className="text-xs text-error-foreground">Unsubscribed</span>}
+        {detail.data.suppressed && (
+          <span className="text-xs text-error-foreground" title={`Not emailed: ${detail.data.suppressed}`}>
+            {SUPPRESSED[detail.data.suppressed] ?? "Not emailed"}
+          </span>
+        )}
         <Button size="sm" variant="outline" className="ms-auto max-md:h-10" render={<a href={href("sites", "new", c.email)} />} title="Build them a better website">
           <GlobeIcon /> Build site
         </Button>
@@ -127,6 +142,31 @@ function Content({ email, onChanged }: { email: string; onChanged: () => void })
           </Fact>
         )}
       </div>
+
+      <OutreachTxt
+        outreach={detail.data.outreach}
+        email={c.email}
+        name={(c.name || "").split(" ")[0]}
+        domain={c.domain || c.email.split("@")[1] || ""}
+        organization={c.organization}
+        onChanged={async () => {
+          await detail.reload();
+          onChanged();
+        }}
+      />
+
+      {detail.data.footer && (
+        <GlassBox
+          email={c.email}
+          name={c.name}
+          footer={detail.data.footer}
+          suppressed={detail.data.suppressed ?? ""}
+          onErased={() => {
+            onChanged();
+            onClose();
+          }}
+        />
+      )}
 
       {(enrollments.length > 0 || deals.length > 0 || tasks.length > 0) && (
         <div className="border-b border-border px-5 py-4">
@@ -201,7 +241,7 @@ export function PersonSheet({ email, onClose, onChanged }: { email?: string; onC
   return (
     <Sheet open={!!email} onOpenChange={(open) => !open && onClose()}>
       <SheetPopup side="right" className="w-[min(34rem,100vw)] max-w-none p-0">
-        {email && <Content key={email} email={email} onChanged={onChanged} />}
+        {email && <Content key={email} email={email} onChanged={onChanged} onClose={onClose} />}
       </SheetPopup>
     </Sheet>
   );

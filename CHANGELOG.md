@@ -6,6 +6,586 @@ All notable changes to OpenLeads are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [5.28.0] - 2026-12-04
+
+- **Know when a competitor lands a customer.** `openleads customers-of linear.app
+  --watch` remembers what the site names, and from then on a new logo, case study or
+  testimonial there becomes a `customer` signal ("linear.app now shows a case study
+  about Globex") with the page as evidence. Scheduled runs look about once a day
+  (setting `signals_customers`); `openleads signals customers` looks now. A redesign
+  that shows many names at once becomes the new starting point, not a flood. In the
+  app: **Watch for new ones** under a "who uses ..." answer, and a New customers tab
+  on People > Signals. MCP: `named_customers` with `watch: true`.
+
+## [5.27.1] - 2026-12-04
+
+- 5.27.0's release build stopped on a lockfile typo (the version bump also renamed a
+  dependency), so nothing was published under that number: 5.27.1 is the first 5.27
+  on PyPI and has everything listed under 5.27.0. Versions are now bumped with
+  `scripts/bump_version.py`, which changes only OpenLeads' own version.
+
+- `openleads lookalike` and `openleads customers-of` no longer print "tip: ... now lives
+  under `openleads customers`" the first time: they never moved.
+
+## [5.27.0] - 2026-12-04
+
+- **`openleads customers-of competitor.com`: the customers a company names on its own
+  site.** It reads the homepage and its customers page for the logo wall ("Trusted
+  by ..."), case studies and testimonials, and lists each company with the page it was
+  found on. A company gets a website only when the case study or logo links to it, the
+  name is a domain (Crypto.com), or `<name>.com`'s own title says the name, and that
+  last check runs only for names that can't be anyone else's (not "Oscar" or "Boom").
+  Investor, press and integration logos are left out. `--save` puts the ones with a
+  website on the company list "Named by <site>", each with a note saying where it was
+  named. On linear.app it finds 23 customers, 22 with a website.
+- Say it: `openleads "who uses linear.app"`, or in the app's Ask, which lists them with
+  a Save button. The live demo has a recorded one. MCP tool `named_customers` (scope
+  `find`), and the find-customers skill uses it for "who uses <competitor>".
+
+- The Claude Code plugin gains `/openleads:lookalike bestcustomer.com`.
+
+- **MCP prompts.** `openleads mcp` now offers four ready-made requests
+  (`find_customers`, `more_like`, `prospect`, `morning`) that Claude Desktop, Cursor
+  and other clients show as slash commands. Each asks the model to quote its
+  sources, label every email and wait for your yes. See [docs/mcp.md](docs/mcp.md#prompts).
+
+## [5.26.1] - 2026-12-04
+
+- **Find more like this** on a company in the app opens Ask with "find more like
+  <their site>". Ask's starters gain "Start from a website", and `#/ask?q=...` opens
+  Ask with a request already planned (nothing runs until you say yes).
+
+- An OpenStreetMap mirror that is down answers with an HTML page; the search report
+  now says "its database is unavailable" or "rate limited" instead of a JSON error.
+- `lookalike` asks each search for one extra result, so leaving out the customer
+  itself doesn't cost a slot.
+
+## [5.26.0] - 2026-12-04
+
+- **`openleads lookalike bestcustomer.com`: more like your best customer.** It reads a
+  customer's website, says what kind of business it is (its own words or its
+  schema.org type, quoted) and where, then finds more of the same and saves them to
+  the list "Like <their site>". A site that talks about dentists as who it serves is
+  a vendor to dentists, not a dentist, so it isn't counted as one; software companies
+  get an honest "can't tell" instead of a guess. Also: `openleads "find more like
+  acme.com in Dallas"`, Ask in the app, and the `find_lookalikes` MCP tool, which the
+  Claude Code plugin's find-customers skill now uses.
+- **A city from the page.** When a site has no structured address, "Yoga classes in
+  Austin, TX" or "based in Denver, CO" is now read as its city, for `customers` and
+  `lookalike` both.
+- `customers --write` with no pitch of yours and none on the site now says to set one
+  (`openleads setup`) instead of writing an email about nothing in particular.
+- **One trade means that trade.** `openleads find "HVAC companies in Austin"` searched
+  every trade at once and came back with cabinet makers and fence builders. Plumbers,
+  electricians, HVAC companies, roofers and landscapers now each search their own
+  OpenStreetMap tag; "contractors" still searches them all.
+- **`customers` names the trade.** A site with "Electrical Contractor Software" and
+  "HVAC Business Software" pages now plans electricians and HVAC companies, each with
+  its quote, instead of one generic "contractors".
+
+## [5.25.1] - 2026-12-04
+
+- **A live demo of the app** at https://samyrrrrrr990.github.io/openleads/demo/: the real
+  app, running in your browser on the invented demo workspace. Every screen reads from
+  a recording of `openleads web --demo`; two requests replay real runs and say so;
+  anything that would change data or reach the internet points you to the install.
+  Rebuild it with `npm run build:demo` in `app/` (`app/demo/record.mjs` re-records).
+- **`customers` quotes the sentence, not the paragraph.** A buyer's quote now ends at
+  the sentence that names them, so "Book a free demo today." no longer rides along.
+  The product line under your site's name keeps whole sentences instead of stopping
+  mid-word.
+- **A short name for your site.** A page title like "Housecall Pro - The #1 all-in-one
+  solution for your home services business" now shows as "Housecall Pro".
+- Fixed: a cut-off line in a box printed a stray color code when output wasn't a
+  terminal.
+- **A new README GIF** of `openleads customers` (`launch/customers.tape`).
+
+## [5.25.0] - 2026-12-04
+
+**OpenLeads in your agent, and your website in the app.**
+
+- **A Claude Code plugin.** `/plugin marketplace add Samyrrrrrr990/openleads`, then
+  `/plugin install openleads@openleads`. It adds the MCP server and four skills Claude
+  uses on its own: `find-customers` (who should I sell to? from your website, with
+  quotes), `prospect` (leads with every email labeled), `morning-signals` (Today plus
+  hiring, launches, new sites and repos, each with its source) and
+  `cold-email-review` (checks drafts against what's known, sends only what you
+  approve). Plus `/openleads:customers yoursite.com` and `/openleads:today`. The
+  server starts with what your machine has: an installed `openleads`, else `uvx`,
+  else `pipx run`.
+- **One-click installs** for Cursor and VS Code, and `codex mcp add` for Codex, in
+  [the MCP guide](docs/mcp.md). They run `uvx openleads mcp`, so the newest version
+  is used without a separate install.
+- **Customers in the app.** Type "find customers for acme.com in Austin" (or just your
+  site) in Ask or Today: the plan shows who buys from you with the words on your site
+  that say so, and Find them saves everyone to "Customers for acme.com". A site that
+  can't be read gets an answer saying so, not an empty plan.
+- `AGENTS.md` for coding agents working on OpenLeads, and `llms.txt` on the website
+  for AI search.
+
+## [5.24.0] - 2026-12-04
+
+**Start from your website.**
+
+- `openleads customers acme.com` reads your homepage and up to two pages it links to
+  about who it's for (industries, customers, solutions, pricing), names up to three
+  kinds of buyer, and turns each into a search: "dentists in Austin", "AI startup
+  founders", "python developers". Say yes and it finds them, labels every email, and
+  saves everyone to the list "Customers for acme.com".
+- Every buyer is shown with the words on your site that point to it, copied exactly.
+  With a model connected, the model reads the site, and any buyer whose quote isn't
+  really on the page is dropped (the plan says how many). Without one, built-in rules
+  read who your site says it's for ("built for dental practices", "the real estate
+  CRM", "everything your studio or gym needs") and ignore you describing yourself.
+- Local buyers search near `--in PLACE`, else the address on your site, else it asks.
+- `--write` also queues a first email to each person, about what your site says you
+  offer (your own pitch from `openleads setup` wins), for your approval. Nothing sends
+  from here; opt-outs, people already talking to you and anyone emailed in the last
+  two weeks are skipped.
+- Or just say it: `openleads "find customers for acme.com in Austin"`, or `openleads
+  acme.com`.
+- MCP: a `customers_for_site` tool (scope `find`), so Claude, Cursor or Claude Code can
+  answer "who should I sell to?" with the plan and its quotes, and find them with
+  `run=true`.
+- New guide: [Start from your website](docs/customers.md).
+
+## [5.23.1] - 2026-12-02
+
+**Fixed**
+
+- `openleads signals` no longer prints a tip saying it "now lives under `openleads
+  workflow`". It's an everyday command again, listed under Find in `openleads --help`
+  with a description that covers hiring, launches, new sites and repos.
+- A Hacker News signal's headline is cut to fit one line, so long Show HN titles don't
+  wrap in the terminal or Today.
+
+**Docs**
+
+- A new README, with a demo GIF recorded from real output (`launch/demo.tape`).
+
+## [5.23.0] - 2026-12-02
+
+**Signals in Slack or Discord, every morning.**
+
+- Set `notify_webhook` and scheduled runs post the day's new signals there once a
+  morning: "OpenLeads: 3 new signals (Hiring 2, On Hacker News 1)", one line per
+  company with what changed and its source link. Nothing is posted on a day with
+  nothing new, and a post that fails keeps the signals for the next one.
+- `openleads signals digest` shows what the next one will say; `--send` posts it now,
+  `--to URL` posts it somewhere else once.
+- Slack, Discord, Microsoft Teams, ntfy, Zapier, Make and n8n each get a body they
+  accept. A generic webhook also gets the signals as JSON under `signals`.
+- It goes out at 8am this computer's time or the first scheduled run after it
+  (`signals_digest_hour`); off with `openleads config set signals_digest false`.
+- People > Signals in the app has a webhook box, then a Send now button.
+- `GET /api/signals/digest` previews it and `POST /api/signals/digest` sends it.
+
+**Fixed**
+
+- Alerts for failed scheduled runs, and the workflow Notify step, now reach Discord.
+  Discord refuses a message without `content`, which is all they used to send it.
+
+## [5.22.0] - 2026-12-02
+
+**Signals: your companies on Hacker News.**
+
+- `openleads signals news` asks Hacker News' public search (free, no key) for stories
+  from the last two weeks that link to each workspace company's own site, and adds a
+  signal for its launches and front-page stories: "On Hacker News: Show HN: Vercel
+  Board (10 points)", linked to the discussion.
+- A story counts only when its link is on the company's domain or a subdomain of it.
+  The search is fuzzy (`stripe.com` also finds `stripes.com`), so the link is checked,
+  and a story that only names a company never counts. On sites that host their users'
+  work (Hugging Face, GitHub, Substack...) only the company's own pages count, so a
+  user's model on huggingface.co isn't Hugging Face news.
+- Launch HN posts always count, Show HN at 5 points, other stories at 40 (about the
+  front page). A story that catches on later counts the day it crosses the line, once.
+- Scheduled runs ask about a few dozen companies an hour, each about daily. Off with
+  `openleads config set signals_news false`.
+- Works everywhere signals do: Today and People > Signals (an On Hacker News tab with
+  Check now), Draft emails ("Saw Vercel's Show HN for Vercel Board, so I'll keep this
+  short."), the Signal trigger ("when a company is on Hacker News, write an email"),
+  `list_signals` for agents, and `POST /api/signals/news`.
+- Tested live on 8 companies in 5 seconds: Vercel's Show HN matched, and 60 Hugging
+  Face hits for users' models were left out.
+- A company's page (People > Companies, or the company link on any signal) lists its
+  signals with when they happened and a Source link each.
+- People > Companies gains a Latest signal column: each company's newest signal, its
+  kind and how long ago, so the companies worth a look stand out without opening each.
+
+## [5.21.0] - 2026-12-02
+
+**Signal starters for workflows.**
+
+- **Write when a company starts hiring for sales** (`hiring-for-sales`): one email to
+  the best-fit person saved at the company, nobody emailed in the last 30 days, opening
+  with the posting. It always waits for your approval in Today.
+- **Look at every new site and repo** (`new-site-or-repo`): a task for today with the
+  signal's headline and link, so you decide whether it's a reason to write.
+- Templates gain `{{signal_title}}` (the signal's headline) and `{{signal_link}}` (its
+  source).
+
+## [5.20.0] - 2026-12-02
+
+**A Signals page in the app.**
+
+- **People > Signals** lists every signal, not just Today's five newest, with tabs for
+  each kind (Hiring, New sites, New repos, Stack changes, New on the map) and how many
+  of each there are. Every row has its Source link and Draft emails button.
+- **Check now** looks again without waiting for a scheduled run: all four company
+  checks from All, or just the one for the tab you're on. It says how many new signals
+  it found, and when a free lookup limit stopped it early.
+- Today's Signals panel gains a See all link.
+- `GET /api/signals` now also returns how many signals there are of each kind.
+
+## [5.19.0] - 2026-12-02
+
+**Signals: new public repos.**
+
+- `openleads signals repos` finds the GitHub organization each workspace company's
+  homepage links to and adds a signal when it publishes a new public repo: "PostHog:
+  Published 2 repos on GitHub: setup-hog and hoglog-viewer", linked to the repo.
+- The organization comes only from the company's own homepage, never from its name;
+  a link to a person's account is skipped. The first look records the current repos;
+  later, repos created in the last month that weren't there become one signal. Forks
+  and archived repos don't count.
+- Scheduled runs look at a few companies an hour inside GitHub's free limit, each
+  about weekly (a `github_token` raises it). Off with
+  `openleads config set signals_building false`.
+- New repos work everywhere signals do: Today with Draft emails ("Saw PostHog just
+  published setup-hog on GitHub"), the Signal trigger ("when a company publishes a
+  new repo"), `list_signals` for agents, and `POST /api/signals/repos`.
+- Tested live: all 7 companies in a test workspace (Hugging Face, Linear, PostHog,
+  Resend, Stripe, Supabase, Vercel) link their real GitHub organization from their
+  homepage, and all 7 were read in 11 seconds.
+
+## [5.18.0] - 2026-12-02
+
+**Signals: new sites, from the public certificate logs.**
+
+- `openleads signals new-sites` looks up each workspace company's domain in the
+  Certificate Transparency logs (through SSLMate's Cert Spotter, free, no key) and adds
+  a signal when it sets up a new name: "Set up careers.acme.com, a careers site",
+  linked to the name's crt.sh page.
+- Only names under the company's own domain count, from certificates under a month
+  old; www, mail, staging, internal, CDN and preview names are left out. The first
+  look records what's there; later looks fetch only certificates issued since, so a
+  renewal is never news.
+- Scheduled runs look at a few companies an hour, inside Cert Spotter's free limit,
+  so each comes up about weekly. Off with `openleads config set signals_launch false`.
+- New sites work everywhere signals do: Today (with Draft emails, whose first line
+  becomes "Noticed Acme just set up careers.acme.com"), the Signal trigger ("when a
+  company sets up a new site for careers"), `list_signals` for agents, and
+  `POST /api/signals/new-sites`.
+- Tested live: Hugging Face's first look recorded 17 meaningful names (autotrain,
+  datasets-server, discuss, endpoints...) and the run stopped cleanly at the free limit.
+
+## [5.17.0] - 2026-12-02
+
+**Signals: draft emails from a signal in one click.**
+
+- Each company signal in Today has a **Draft emails** button. It writes to the people
+  you've saved at that company (best ICP fit first, three at most), each email
+  opening with what changed ("Saw Acme is hiring for an Account Executive"), and puts
+  them in *Emails to approve*. Nothing is sent. The signal then shows "3 waiting",
+  and clicking again does nothing while they wait.
+- People who opted out, bounced, are already talking to you, were emailed in the last
+  two weeks or already have an email waiting are left out. With no one saved there,
+  it says so and gives the command to find people.
+- The same from the terminal: `openleads signals` now numbers each signal, and
+  `openleads signals draft 12 --max 3` drafts from one.
+- And for AI agents: a `draft_from_signal` MCP tool, scoped as `draft` in
+  `[agents]`, since the emails still wait for approval.
+- A hiring signal that lists its sales roles but no individual postings now still
+  names the role in the email.
+
+## [5.16.0] - 2026-12-02
+
+**Signals: hiring posts on Hacker News.**
+
+- `openleads signals hiring` (and the weekly scheduled check) also reads this month's
+  Hacker News "Who is hiring?" thread. A post whose own link or apply address is a
+  workspace company's site, or a subdomain of it, becomes a hiring signal linked to
+  the post: "Hiring: Technical CSMs, SRE and 4 more (Hacker News)". It catches
+  companies that don't link a job board from their site.
+- Only the current month's thread counts ("Who wants to be hired?" and freelancer
+  threads don't), a post that only shares a company's name never matches, and an
+  apply address at a free mail service matches nobody.
+- Roles are read from the post's own `Company | Role | Place` line, sales roles
+  first. Tested live: the December thread's 75 posts parsed in about a second, and
+  PostHog, which links no board from its site, matched its own post.
+
+## [5.15.1] - 2026-12-02
+
+**Fixed**
+
+- A reply that calls your email spam or unsolicited now suppresses the address, so
+  that person is never emailed again, and it no longer waits under *Replies to
+  answer* unless it also mentions an escalation word.
+- "Found you in my spam folder" and "not spam" no longer count as complaints (in
+  5.14.0 they restarted the autonomy record), and neither does a bounce that says
+  "rejected as spam": only a person's reply can be a complaint.
+
+## [5.15.0] - 2026-12-02
+
+**Autopilot: each agent gets only the tools its scope allows.**
+
+- A new `[agents]` section in `constitution.toml` lists what an AI agent over MCP may
+  do: `read`, `find`, `draft`, `workspace` and `send`. Tools outside the list aren't
+  shown to the agent, and a call to one anyway is refused with a message saying which
+  capability it needs, and ledgered as refused.
+- `openleads mcp --as NAME` gives an agent its own scope (`researcher = ["read",
+  "find"]`), and the ledger records its actions as `agent (NAME)`. An agent with no
+  name uses `default`; a name the file doesn't list, or a file with a mistake, may
+  only read. Without the section, every tool is allowed as before.
+- `get_constitution` tells the agent what it may use; Settings → Autopilot shows each
+  scope, and refused calls and complaints stand out in the ledger.
+- Fixed: a complaint while autonomy was still proposing kept counting forever, so it
+  could never be earned. It now restarts the record, and the ledger says so.
+
+## [5.14.0] - 2026-12-02
+
+**Autopilot: autonomy is earned, and a complaint takes it back.**
+
+- A new `[autonomy]` section in `constitution.toml`. First emails from schedules,
+  workflows and sequences wait in Today for your approval until every real send since
+  then adds up to `earn_after` (200 sends, under 2% bounced, no complaints by
+  default); then they go out on their own, inside the budget and every other rule.
+  `lose_on` complaints (one by default) put them back in your approval queue, and the
+  record starts again. `start = "send"` trusts it from the first day instead.
+- A complaint is a reply whose new text calls the email spam, unsolicited or
+  harassment, or says the person never signed up. It's written to the ledger, so
+  erasing the person blanks who complained but keeps that someone did.
+- Each change of level is a ledger entry, Today says when it happens, Settings →
+  Autopilot shows how far the record is from earning it, `openleads constitution`
+  prints it, and `get_constitution` (MCP) returns it for agents.
+- `approve_first_emails = on` still holds every first email: the constitution can
+  tighten what you set, never loosen it. A constitution with a mistake proposes.
+- `openleads constitution init` now writes the `[autonomy]` section too.
+
+## [5.13.0] - 2026-12-02
+
+**Act on a signal the hour it lands.**
+
+- A **Signal** trigger for workflows. It fires for each new signal since the last run
+  (hiring, a stack change, a place new on the map, or any), optionally only when it
+  mentions a word such as "sales" or "Intercom". Company signals pass on the contacts
+  you've saved at that company, and the run says when there's no one there yet;
+  places pass on the business. A test run doesn't use the signals up.
+- Describe it in plain words: "when a company starts hiring for sales, write an email
+  and create a task", "when a company drops Intercom, notify me", "when a new
+  business opens, add them to list New openings".
+- Write email opens with the signal itself: "Saw Acme is hiring for an Account
+  Executive, so I'll keep this short.", "Noticed Beta just moved off Intercom",
+  "Congrats on the opening." Templates get `{{signal}}` ("you're hiring for Account
+  Executive"), with a fallback for runs without one: `{{signal|your news}}`.
+- Fixed: the hiring opener said "for a Account Executive"; roles that start with a
+  vowel sound now get "an".
+
+## [5.12.0] - 2026-12-02
+
+**Signals: who's hiring.**
+
+- `openleads signals hiring` looks at the public job board of every company in your
+  workspace (Greenhouse, Lever, Ashby or Workable, found from links on the company's
+  own site, never guessed from its name) and compares the postings with last time.
+  New ones become one signal per company, sales roles first ("Hiring for sales:
+  Account Executive, SDR and 1 more"), linked to the posting. A company that had no
+  open roles shows as "Started hiring". The first look is a baseline.
+- Boards are remembered for a month. With scheduled runs on, the check happens once a
+  week (`signals_hiring` turns it off). Hiring signals show on Today with a briefcase
+  and the number of new roles, on the company's timeline, in `list_signals` (MCP) and
+  at `POST /api/signals/hiring`.
+- Tested live on seven companies: four boards found from their own sites in two
+  seconds; the three without one (a self-hosted jobs page, two JavaScript-only boards)
+  are reported as having none.
+
+## [5.11.0] - 2026-12-02
+
+**Autopilot: limits an AI agent can't talk its way around, and a record it can't rewrite.**
+
+### The constitution
+- `~/.openleads/constitution.toml` holds limits the engine checks in the send path,
+  before every email, whoever asked: you, a schedule, a workflow or an AI agent over
+  MCP. `[budget] emails_per_day` counts every real send together (on top of warm-up),
+  `[who] fit_grade_at_least` and `countries` limit who a first email may go to,
+  `[what] never_say` holds any email with one of its phrases, and
+  `[escalate] replies_mentioning` hands a conversation to a person: the reply shows on
+  Today as needing you and nothing more goes to that contact until it's handled.
+- A file with a mistake in it holds every email, previews included, and Today says so.
+  A typo can't quietly remove a limit.
+- `openleads constitution` shows what's in force and today's budget;
+  `openleads constitution init` writes a starter file. Agents read the same with the
+  new `get_constitution` MCP tool.
+
+### The ledger
+- Every real send, hold and failure, every MCP tool call that changes something, every
+  Glass Box erase and every change to the constitution is appended to a hash-chained
+  ledger with who asked (`you`, `agent`, `schedule`, `workflow`).
+  `openleads ledger verify` names the first entry that was edited, removed or
+  reordered, and prints the head to note elsewhere.
+- Erasing a person blanks their details in the ledger and keeps the entries, so the
+  chain still checks. Email bodies are kept only as a SHA-256.
+
+### In the app
+- **Settings → Autopilot**: the rules in plain words with today's budget, and the
+  ledger with who asked, what happened and whether the chain is intact. A broken entry
+  is marked.
+
+[Autopilot](docs/autopilot.md).
+
+## [5.10.0] - 2026-12-02
+
+**Signals: who just changed, with the evidence.**
+
+### Signals
+- **Stack changes.** `openleads signals stack` fetches the homepage of every company in
+  your workspace and compares the tools on it with last time: "Added Crisp, removed
+  Intercom". The first look only records a baseline, and a page that doesn't answer
+  or shows no tools at all (a bot wall) is never read as "removed everything". Each
+  change lands on the company's timeline. During scheduled runs the check happens
+  once a week (`signals_stack` turns it off).
+- **New on the map.** `openleads signals openings "dentists in Austin" --days 7` lists
+  places of that kind added to OpenStreetMap in that window (version 1 since the
+  date), with the address and a link to the place's record and history. New on the
+  map often means just opened; the history shows when it doesn't.
+- Every signal is recorded once and carries its evidence link. They show up in a
+  Signals panel on Today, in `openleads signals` (`--json`), as the `list_signals` MCP
+  tool and at `GET /api/signals`. [Signals](docs/signals.md).
+
+## [5.9.0] - 2026-12-02
+
+**The Commons: an open dataset of company email formats. And two older accuracy bugs
+it turned up, fixed.**
+
+### The Commons
+- `commons/formats.csv` in this repository: a domain, a format such as `{first}.{last}`,
+  and how many different people it was seen for. No names, no addresses, no free-mail
+  domains, and never a format seen for fewer than three people. A CI test rejects any
+  row that breaks the rules.
+- `openleads commons pull` downloads it, `status` shows what you have, and searches
+  refresh it once a week (turn that off with `commons_auto`). It downloads the whole
+  file, so nobody learns which companies you look up. **Settings → Health** shows it
+  with a button.
+- When OpenLeads has seen nobody at a company, it builds the address from the Commons
+  format and labels it **pattern**, not guessed. What your own install saw comes first.
+- `openleads commons export` shows what your workspace could add, and sends nothing.
+  `--into commons/formats.csv` merges it into a fork for a pull request.
+- Only published addresses count toward it: an address a mail server merely accepted
+  doesn't, since `alex@acme.com` existing doesn't say which Alex. Erasing someone
+  removes them from the count.
+- The nightly benchmark adds what it sees. It starts small, and the docs say so:
+  [The Commons](docs/commons.md).
+
+### Fixed
+- A team page's investor, advisor and customer lists were read as the company's
+  people. On one startup's /about page, 16 investors (founders of other companies)
+  came back as its staff, and the mail server accepting first-name addresses such as
+  `alex@` made those leads look verified. People under those headings are now skipped,
+  and an investor's title ("Infinitus Founder") is no longer mistaken for a "Founders"
+  heading.
+- `security@`, `privacy@`, `dpo@`, `founders@`, `bookings@` and 25 more shared mailboxes
+  were treated as people (`security@` became a person named "Security") and could
+  teach a domain a bogus `{first}` format. They're role addresses now, and a role
+  address never teaches a format.
+- The docs site linked files at the repository root (`../BENCHMARK.md`,
+  `../THIRD-PARTY-NOTICES.md`, anything under `.github/`) to addresses that didn't
+  exist.
+
+## [5.8.0] - 2026-12-02
+
+**Glass Box: every email says how you found the address, and "erase" means erase.**
+
+### How you found them, in every cold email
+- A cold email ends with a short paragraph: why the person is getting it (their role),
+  where the address came from, and that "stop" or "erase" is all it takes. "Published
+  on acme.com/team", "in your public GitHub commits", "built from the format other
+  people at acme.com use", or "I guessed it, so sorry if it reached the wrong person".
+  It's what GDPR Article 14 asks a sender to say. Turn it off with `glass_box`.
+- The resolver now records the page an address was published on, so the notice can
+  name it.
+- You see the paragraph on the person's panel and under every draft in Today before
+  you approve it. Today's draft editor used to say "Approve sends what you see here"
+  while the footer was added unseen.
+
+### Replies that act
+- "stop" unsubscribes. "erase", "delete my data" or "forget me" stops all email to
+  them at once and adds a task. Erasing is one click on their panel, so a misread reply
+  can't delete anyone by itself.
+- "Where did you get my email?" gets their receipt as the suggested answer.
+
+### Receipt and erase
+- **Receipt** (person panel, `openleads receipt`, the `contact_receipt` MCP tool):
+  how they were found, why they fit, and every field, email, note and label you keep,
+  written to them and ready to send.
+- **Erase** (person panel, `openleads erase`): deletes the person from the contact,
+  tags, lists, notes, timeline, tasks, drafts, sequences and send log. Only a SHA-256
+  of the address stays, so no search, import or hand-add brings them back.
+
+### One Unsubscribe
+- A shared opt-out list as static files: `openleads optout publish ./optout` writes
+  everyone who asked you to stop or erase them (never bounces or your own
+  do-not-contact list). Host it anywhere and add its URL to `optout_lists`.
+- Every email is checked against each list by a two-character hash prefix, like Have I
+  Been Pwned checks passwords. The list never learns who you were about to email.
+  Lists that can't be reached are skipped and asked again next time.
+- The format is open: [docs/one-unsubscribe.md](docs/one-unsubscribe.md).
+
+## [5.7.0] - 2026-12-02
+
+**Companies can say how they want to be reached, and OpenLeads listens.**
+
+### outreach.txt
+- A company can publish a plain text file at `/.well-known/outreach.txt` that says
+  whether it takes cold email (`open`, `ask-first` or `no-cold-email`), where cold
+  email should go, what it's shopping for, what nobody should pitch, and how often
+  one sender may write. The spec is in [docs/outreach-txt.md](docs/outreach-txt.md).
+- OpenLeads reads the file for every company it finds and follows it for every cold
+  email it sends, previews included. There's no setting to turn that off.
+  - `no-cold-email` holds every cold email to that domain.
+  - A `Contact:` address gets the cold email. Mail to anyone else there is held, and
+    the person's panel offers to add that address in one click.
+  - `Unwanted:` topics hold a pitch that mentions them.
+  - `ask-first` allows one short email per person and no follow-ups until they reply.
+  - `Frequency:` counts across the whole company, the current batch included. A
+    sequence waits for the limit instead of giving up.
+  - Once someone replies, their file no longer applies to the conversation.
+- `Wanted:` is the strongest intent signal there is. A company whose Wanted list
+  matches your pitch gets up to 15 more fit points, the writer may say so in the
+  opener, and People can filter for them ("Wants what you sell").
+- The person panel shows the file and what it means for that person, with a
+  **Check again** button. Held emails say why on the timeline and in Today.
+- `openleads outreach-txt check acme.com` reads and validates a live file (or
+  `--file` for one on disk). `openleads outreach-txt new` writes one for your own
+  company, interactively or from options.
+- The MCP server has a read-only `check_outreach_txt` tool, so an agent can ask "may
+  I email this person, about this?" before it writes anything.
+- A page to write and check a file in the browser:
+  [samyrrrrrr990.github.io/openleads/outreach-txt](https://samyrrrrrr990.github.io/openleads/outreach-txt/).
+  Nothing typed there leaves the page.
+- Lookups fail open: a site that can't be reached is treated as having no file and
+  tried again later. Missing files are remembered for three days. Redirects must stay
+  on the same site.
+
+## [5.6.2] - 2026-12-01
+
+**The GitHub Action works again, and the roadmap is public.**
+
+### Fixed
+- The GitHub Action (`uses: Samyrrrrrr990/openleads@...`) failed to load on every
+  tag since 4.5.0: one unquoted input description made `action.yml` invalid YAML, so
+  GitHub's runner refused it ("Mapping values are not allowed in this context").
+  Pin `@v5.6.2` or later. The same line broke Dependabot's weekly Actions updates.
+- CI now runs the action from the checkout on every pull request, so this can't
+  come back unnoticed.
+
+### Docs
+- `ROADMAP.md`: the next five features (`outreach.txt`, Glass Box receipts and One
+  Unsubscribe, the Commons, Signals, and Autopilot with a constitution), each with an
+  RFC issue.
+- The README shows the current app, what OpenLeads does in place of five paid tools,
+  and where it's going.
+
 ## [5.6.1] - 2026-11-18
 
 **Sites builds the whole thing for you, and warm-up starts with your mailbox.**

@@ -17,13 +17,30 @@ from your machine to the same public sources the CLI uses.
 
 ## Set it up
 
-Install OpenLeads (`pip install openleads`, or `pipx install openleads`), then
-add it to your client.
+**Claude Code: the plugin.** The MCP server plus four skills (find customers from
+your website, prospect, a morning signals briefing, reviewing drafts) and three
+commands, `/openleads:customers`, `/openleads:lookalike` and `/openleads:today`:
 
-**Claude Code**
+```text
+/plugin marketplace add Samyrrrrrr990/openleads
+/plugin install openleads@openleads
+```
+
+**One click:** [Add to Cursor](https://cursor.com/en/install-mcp?name=openleads&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJvcGVubGVhZHMiLCJtY3AiXX0=) ·
+[Install in VS Code](https://insiders.vscode.dev/redirect/mcp/install?name=openleads&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22openleads%22%2C%22mcp%22%5D%7D). Both run `uvx openleads mcp`, so they need
+[uv](https://docs.astral.sh/uv/); with OpenLeads installed, `openleads mcp` works the
+same.
+
+**Claude Code, the server only**
 
 ```bash
-claude mcp add openleads -- openleads mcp
+claude mcp add openleads -- uvx openleads mcp       # or: -- openleads mcp
+```
+
+**Codex CLI**
+
+```bash
+codex mcp add openleads -- uvx openleads mcp
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`), **Cursor** (`~/.cursor/mcp.json`),
@@ -32,22 +49,27 @@ claude mcp add openleads -- openleads mcp
 ```json
 {
   "mcpServers": {
-    "openleads": { "command": "openleads", "args": ["mcp"] }
+    "openleads": { "command": "uvx", "args": ["openleads", "mcp"] }
   }
 }
 ```
 
-No Python on the PATH? Use the npm wrapper instead:
-`{"command": "npx", "args": ["-y", "openleads", "mcp"]}`.
+Installed it with pip or pipx? Use `{"command": "openleads", "args": ["mcp"]}` instead.
+Everything runs on your machine, and the workspace in `~/.openleads` is the same one
+the CLI and the app use.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
 | `find_leads` | Plain-English search ("fintech founders", "law firms in London"). Returns people and companies with an email, a deliverability tier (`safe`/`risky`) and evidence (`found`, `pattern`, `guessed`). Takes `count`, `verified_only`, `budget_seconds` (default 45), optional `location`, `source`, `seniority` and `department` filters, and `save_to_list` to also save the results into a workspace list. |
+| `customers_for_site` | A website gives who buys from it: up to three kinds of buyer, each with the exact words on the site that point to it, as searches. With `run=true` it also finds them (`count` per buyer, `budget_seconds` shared) and saves them to the list "Customers for <site>". See [Start from your website](customers.md). |
+| `find_lookalikes` | A customer's website gives more like it: what kind of business it is (with the words on its site that say so) and where, as one search. With `run=true` it finds them and saves the list "Like <site>". |
+| `named_customers` | The customers a company names on its own site (logo wall, case studies, testimonials), each with the page it was found on and how its website is known. `save: true` saves them as companies on the list "Named by <site>". |
 | `find_email` | A name plus a company domain gives the most likely address, with evidence. |
 | `verify_email` | Checks one address: `safe`, `risky` or `bad`, and why. |
 | `list_sources` | Lists what OpenLeads can search. |
+| `check_outreach_txt` | Reads a company's [`outreach.txt`](outreach-txt.md): whether it takes cold email, where it should go, what it wants and doesn't. With `to` (and `message`), says whether that email would be sent or held, and why. |
 
 ### `find_leads` in detail
 
@@ -80,11 +102,15 @@ the steps, which then run on their own schedule inside your warmup cap.
 |---|---|
 | `search_contacts` | Search saved people by text, stage, email status, seniority, department, tag, list, minimum fit score, or never contacted. |
 | `get_contact` | One person's full record: profile, company, notes, open tasks, deals, sequences and recent activity. |
+| `contact_receipt` | What you keep about one person and how you got it, with a reply ready to send when they ask where you got their email. |
+| `get_constitution` | The limits every send obeys, from the user's `constitution.toml`, in plain words: today's email budget and what's left, who first emails may go to, phrases that hold an email, and reply words that hand a conversation to a person. Plus whether the ledger still checks. |
+| `list_signals` | Recent signals with their evidence: a company in your workspace changed the tools on its website or posted new roles on its job board, or a business was newly added to the map. |
 | `search_companies` · `get_company` | Companies by text, technology (e.g. HubSpot), industry or stage; one company with its people and deals. |
 | `list_tasks` | The follow-up queue (open, overdue, today, upcoming, done). |
 | `pipeline` | Deals by stage with open, weighted, won and win-rate totals. |
 | `list_sequences` | Sequences with their steps, status and reply numbers. |
 | `workspace_stats` | Contacts, sends, reply rate, tasks, pipeline, fit grades and data issues at a glance. |
+| `draft_from_signal` | Act on a signal from `list_signals`: write emails to the people saved at that company, each opening with what changed, and queue them for approval in Today. Nothing is sent. |
 | `draft_email` | Write (never send) a first email or follow-up for a saved contact or a `find_leads` lead. Returns subject, body, a 0-100 quality score with reasons, the research brief it used, and A/B variants. |
 | `save_contacts` | Save people (e.g. `find_leads` results) into the workspace, optionally into a list with tags. Existing contacts are updated without blanking fields. |
 | `add_to_list` · `set_stage` · `tag_contacts` · `add_note` | Organize people: lists, stages, tags, notes. |
@@ -108,6 +134,45 @@ ask before such tools will ask you. See [Today](today.md).
 
 Read-only tools are annotated `readOnlyHint`, so clients that ask before running
 write tools will do so for the ones that change your data.
+
+### Prompts
+
+The server also offers four ready-made requests. Claude Desktop, Cursor, VS Code and
+other clients that support MCP prompts list them as slash commands or in a prompt
+picker, so starting is one click:
+
+| Prompt | Asks for | What it does |
+|---|---|---|
+| `find_customers` | `site`, optional `place` | Reads your site, shows each kind of buyer with the quote behind it, and runs only after you say yes. |
+| `more_like` | `site`, optional `place` | Says what kind of business a customer is and where, quoting its site, then finds more like it. |
+| `prospect` | `who` | Finds the people or businesses you describe and shows each email's evidence. |
+| `morning` | nothing | Replies to answer, drafts waiting, tasks due, and what changed at the companies you watch. |
+
+Each prompt only asks; the tools do the work, under the same scopes as everything
+else. Every prompt tells the model to label each email found, pattern or guessed and
+not to send anything you haven't approved.
+
+### Limit what an agent may use
+
+Your constitution decides which kinds of tool an agent gets: `read`, `find`, `draft`,
+`workspace` and `send`. Tools outside its list aren't shown to it, and a call to one
+anyway is refused and recorded in the ledger:
+
+```toml
+# ~/.openleads/constitution.toml
+[agents]
+default = ["read", "draft"]                  # any agent that doesn't give a name
+researcher = ["read", "find", "workspace"]   # the one started with --as researcher
+```
+
+Give an agent its own list by starting it with a name:
+
+```json
+{ "mcpServers": { "openleads-research": { "command": "openleads", "args": ["mcp", "--as", "researcher"] } } }
+```
+
+The ledger records its actions as `agent (researcher)`. See
+[Autopilot](autopilot.md#what-an-agent-may-use).
 
 ## What the evidence means
 

@@ -9,6 +9,7 @@ import { Toasts } from "~/components/shell/Toasts";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { api } from "~/lib/api";
 import { refreshCounts } from "~/lib/counts";
+import { DEMO, INSTALL, REPO } from "~/lib/demo";
 import { navigate, useRoute } from "~/lib/router";
 import { toggleTheme } from "~/lib/theme";
 import { Approvals, Sequences, Templates } from "~/views/outreach/Outreach";
@@ -17,10 +18,12 @@ import { Sites } from "~/views/sites/Sites";
 import { Companies } from "~/views/people/Companies";
 import { Lists } from "~/views/people/Lists";
 import { People } from "~/views/people/People";
+import { SignalsPage } from "~/views/people/Signals";
 import { Activity, Deals, Tasks } from "~/views/pipeline/Pipeline";
 import { Ask } from "~/views/ask/Ask";
 import { Analytics } from "~/views/pipeline/Analytics";
 import { Connections } from "~/views/settings/Connections";
+import { Autopilot } from "~/views/settings/Autopilot";
 import { Doctor } from "~/views/settings/Settings";
 import { Embedded } from "~/views/Embedded";
 import { Today } from "~/views/today/Today";
@@ -48,6 +51,8 @@ function Screen() {
       return <Companies />;
     case "people/lists":
       return <Lists open={arg} person={route.rest[2]} />;
+    case "people/signals":
+      return <SignalsPage kind={arg} />;
     case "outreach/approvals":
       return <Approvals />;
     case "outreach/sequences":
@@ -70,6 +75,8 @@ function Screen() {
       return <Connections focus="model" />;
     case "settings/doctor":
       return <Doctor />;
+    case "settings/autopilot":
+      return <Autopilot />;
     default: {
       const p = section.pages.find((x) => x.key === page) ?? section.pages[0];
       return <Embedded section={section} page={p?.key} path={p?.classic ?? section.key} label={p?.label ?? section.label} />;
@@ -80,6 +87,29 @@ function Screen() {
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+}
+
+/** The website's live demo says what it is, and where the real thing is. */
+function DemoBar() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-primary px-3 py-1.5 text-[13px] text-primary-foreground">
+      <span>Live demo: invented data, running in your browser.</span>
+      <button
+        type="button"
+        className="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs hover:bg-black/30"
+        onClick={() => {
+          void navigator.clipboard?.writeText(INSTALL);
+          setCopied(true);
+        }}
+      >
+        {copied ? "Copied" : INSTALL}
+      </button>
+      <a className="font-medium underline underline-offset-2" href={REPO} target="_blank" rel="noreferrer">
+        Star it on GitHub
+      </a>
+    </div>
+  );
 }
 
 export function App() {
@@ -146,12 +176,15 @@ export function App() {
 
   return (
     <TooltipProvider delay={350}>
-      <div className="flex h-full">
-        <Sidebar active={sectionOf(route.section).key} version={version} onOpenPalette={() => setPalette(true)} />
-        <main className="flex min-w-0 flex-1 flex-col bg-background">
-          <Screen />
-          <TabBar active={sectionOf(route.section).key} onMore={() => setMore(true)} />
-        </main>
+      <div className="flex h-full flex-col">
+        {DEMO && <DemoBar />}
+        <div className="flex min-h-0 flex-1">
+          <Sidebar active={sectionOf(route.section).key} version={version} onOpenPalette={() => setPalette(true)} />
+          <main className="flex min-w-0 flex-1 flex-col bg-background">
+            <Screen />
+            <TabBar active={sectionOf(route.section).key} onMore={() => setMore(true)} />
+          </main>
+        </div>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
       <MoreSheet open={more} active={sectionOf(route.section).key} onClose={() => setMore(false)} onSearch={() => setPalette(true)} />

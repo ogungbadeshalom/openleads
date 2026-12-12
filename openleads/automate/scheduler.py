@@ -252,6 +252,118 @@ def save_scheduled_campaign(name: str, spec: dict, db=None) -> None:
             db.close()
 
 
+SIGNALS_RAN = "signals_stack_ran"
+SIGNALS_EVERY = 7 * 86400
+
+
+def signals_step(db, now=None) -> dict | None:
+    """Once a week, re-check the workspace's company websites for tool changes
+    (``signals_stack``). None when it isn't due or is turned off."""
+    from openleads.signals import stack as sigstack
+    if not settings.get("signals_stack"):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(SIGNALS_RAN, 0) or 0) < SIGNALS_EVERY:
+        return None
+    db.kv_set(SIGNALS_RAN, ts)
+    return sigstack.check(db)
+
+
+HIRING_RAN = "signals_hiring_ran"
+
+
+def hiring_step(db, now=None) -> dict | None:
+    """Once a week, look at the workspace companies' public job boards for new postings
+    (``signals_hiring``). None when it isn't due or is turned off."""
+    from openleads.signals import hiring
+    if not settings.get("signals_hiring"):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(HIRING_RAN, 0) or 0) < SIGNALS_EVERY:
+        return None
+    db.kv_set(HIRING_RAN, ts)
+    return hiring.check(db)
+
+
+CERTS_RAN = "signals_launch_ran"
+CERTS_EVERY = 3600
+
+
+def certs_step(db, now=None) -> dict | None:
+    """At most once an hour, look at the certificate logs for a few workspace companies
+    (``signals_launch``); each company comes up about once a week. None when it isn't
+    due or is turned off."""
+    from openleads.signals import certs
+    if not settings.get("signals_launch"):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(CERTS_RAN, 0) or 0) < CERTS_EVERY:
+        return None
+    db.kv_set(CERTS_RAN, ts)
+    return certs.check(db, now=ts)
+
+
+BUILDING_RAN = "signals_building_ran"
+
+
+def building_step(db, now=None) -> dict | None:
+    """At most once an hour, look for new public repos at a few workspace companies
+    (``signals_building``); each comes up about once a week."""
+    from openleads.signals import building
+    if not settings.get("signals_building"):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(BUILDING_RAN, 0) or 0) < CERTS_EVERY:
+        return None
+    db.kv_set(BUILDING_RAN, ts)
+    return building.check(db, now=ts)
+
+
+RIVALS_RAN = "signals_customers_ran"
+
+
+def rivals_step(db, now=None) -> dict | None:
+    """At most once an hour, re-read the sites watched with ``customers-of --watch``
+    that are due (``signals_customers``); each comes up about once a day."""
+    from openleads.signals import rivals
+    if not settings.get("signals_customers") or not rivals.watched(db):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(RIVALS_RAN, 0) or 0) < CERTS_EVERY:
+        return None
+    db.kv_set(RIVALS_RAN, ts)
+    return rivals.check(db, now=ts)
+
+
+NEWS_RAN = "signals_news_ran"
+
+
+def news_step(db, now=None) -> dict | None:
+    """At most once an hour, ask Hacker News about a few workspace companies' sites
+    (``signals_news``); each company comes up about once a day."""
+    from openleads.signals import news
+    if not settings.get("signals_news"):
+        return None
+    ts = _as_datetime(now).timestamp()
+    if ts - float(db.kv_get(NEWS_RAN, 0) or 0) < CERTS_EVERY:
+        return None
+    db.kv_set(NEWS_RAN, ts)
+    return news.check(db, now=ts)
+
+
+def digest_step(db, now=None) -> dict | None:
+    """Once a day from ``signals_digest_hour``, post new signals to ``notify_webhook``
+    (``signals_digest``). None when it isn't due, is off, or there's no webhook."""
+    from openleads.signals import digest
+    if not settings.get("signals_digest") or not settings.get("notify_webhook"):
+        return None
+    when = _as_datetime(now)
+    if not digest.due(db, when, int(settings.get("signals_digest_hour") or 0)):
+        return None
+    out = digest.send(db, now=when.timestamp())
+    return out if out["sent"] or out["count"] else None
+
+
 def _as_datetime(now) -> datetime:
     if now is None:
         return datetime.now()
@@ -304,6 +416,15 @@ def due_campaigns(db, now=None) -> list[dict]:
 # --- the tick ------------------------------------------------------------------ #
 def tick(db=None, dry_run: bool = True, campaign: str = "default", on_progress=None,
          now=None) -> dict:
+    """One scheduled cycle; everything it sends is ledgered as asked for by ``schedule``."""
+    from openleads.autopilot import ledger
+    with ledger.acting_as("schedule"):
+        return _tick(db=db, dry_run=dry_run, campaign=campaign, on_progress=on_progress,
+                     now=now)
+
+
+def _tick(db=None, dry_run: bool = True, campaign: str = "default", on_progress=None,
+          now=None) -> dict:
     """One automation cycle, in order:
 
     1. **inbox sync** — mark replies/bounces (so sequences self-stop) if IMAP is set.
@@ -396,6 +517,58 @@ def tick(db=None, dry_run: bool = True, campaign: str = "default", on_progress=N
         summary["workflows"] = wf
         summary["workflows_run"] = wf.get("run", 0)
         summary["failed"] += wf.get("failed", 0)
+
+        # 3c) signals: company websites re-checked for tool changes, weekly.
+        if not dry_run:
+            try:
+                sig = signals_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                sig = None
+                history.record("signals", "stack", False, 0, error=f"{type(e).__name__}: {e}")
+            if sig is not None:
+                summary["signals"] = sig
+            try:
+                hired = hiring_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                hired = None
+                history.record("signals", "hiring", False, 0, error=f"{type(e).__name__}: {e}")
+            if hired is not None:
+                summary["hiring"] = hired
+            try:
+                launched = certs_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                launched = None
+                history.record("signals", "launch", False, 0, error=f"{type(e).__name__}: {e}")
+            if launched is not None:
+                summary["launch"] = launched
+            try:
+                built = building_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                built = None
+                history.record("signals", "building", False, 0, error=f"{type(e).__name__}: {e}")
+            if built is not None:
+                summary["building"] = built
+            try:
+                newsed = news_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                newsed = None
+                history.record("signals", "news", False, 0, error=f"{type(e).__name__}: {e}")
+            if newsed is not None:
+                summary["news"] = newsed
+            try:
+                rivaled = rivals_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                rivaled = None
+                history.record("signals", "customer", False, 0, error=f"{type(e).__name__}: {e}")
+            if rivaled is not None:
+                summary["customer"] = rivaled
+            try:
+                posted = digest_step(db, now=now)
+            except Exception as e:  # noqa: BLE001 (never break the drip)
+                posted = None
+                history.record("signals", "digest", False, 0, error=f"{type(e).__name__}: {e}")
+            if posted is not None:
+                summary["digest"] = posted
 
         # 4) sequence follow-ups
         def followups():

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "~/lib/api";
 import { setCounts } from "~/lib/counts";
 import { remember } from "~/lib/requests";
-import type { Counts, Plan, PlanReply, RunResult } from "~/lib/types";
+import type { Counts, NamedResult, Plan, PlanReply, RunResult } from "~/lib/types";
 
 export type TurnStatus = "reading" | "plan" | "running" | "done" | "answer" | "error" | "dismissed";
 
@@ -18,6 +18,8 @@ export interface Turn {
   log: string[];
   found: number;
   answer?: string;
+  /** "who uses acme.com": the customers that site names. */
+  named?: NamedResult;
   result?: RunResult;
   error?: string;
 }
@@ -88,7 +90,7 @@ export async function ask(raw: string) {
   commit([...turns, { id, text, status: "reading", log: [], found: 0 }]);
   try {
     const r = await api.post<PlanReply>("/api/ask/plan", { text });
-    if (r.kind === "answer") patch(id, (t) => ({ ...t, status: "answer", answer: r.answer }));
+    if (r.kind === "answer") patch(id, (t) => ({ ...t, status: "answer", answer: r.answer, named: r.named }));
     else patch(id, (t) => ({ ...t, status: "plan", plan: r.plan, planId: r.id, runnable: r.runnable }));
   } catch (e) {
     patch(id, (t) => ({ ...t, status: "error", error: (e as Error).message }));
@@ -115,6 +117,11 @@ export function dismiss(id: number) {
 
 export function clearTurns() {
   commit(turns.filter((t) => t.status === "reading" || t.status === "running"));
+}
+
+/** Tell screens showing counts or queues that something changed, so they reload. */
+export function notifyChanged() {
+  changed.forEach((l) => l());
 }
 
 /** Called after a plan has run, so a screen showing counts or queues can reload. */

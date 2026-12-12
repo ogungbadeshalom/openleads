@@ -130,7 +130,9 @@ button { font: inherit; color: inherit; }
   clip-path: polygon(0 0, 100% 0, 0 100%); }
 .brand__name { font-size: 17px; font-weight: 650; letter-spacing: -.005em; }
 .nav__links { display: flex; gap: 24px; font-size: 15px; }
-.nav__links a { color: var(--muted); text-decoration: none; }
+.nav__links a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+@media (max-width: 1100px) { .nav__links { gap: 18px; } .nav__links a[href="#labels"] { display: none; } }
+@media (max-width: 900px) { .nav__links a[href="#benchmark"], .nav__links a[href="#workspace"] { display: none; } }
 .nav__links a:hover, .nav__links a.is-active { color: var(--text); }
 .nav__cta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .gh-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 7px;
@@ -244,6 +246,8 @@ button { font: inherit; color: inherit; }
 pre.code { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--code-bg); border: 1px solid var(--line);
   font: 14px/1.7 var(--mono); overflow-x: auto; color: var(--text); }
 pre.code .c { color: var(--faint); }
+.section__body > pre.code { margin-top: 24px; }
+pre.code.code--prose { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* compare */
 .compare { width: 100%; border-collapse: collapse; font-size: 16px; }
@@ -467,3 +471,22 @@ pre.code .c { color: var(--faint); }
   .stats { grid-template-columns: minmax(0, 1fr); }
   .stat__value { font-size: 26px; }
 }
+
+/* Signals: a real run's new places; the address column gives way on phones. */
+.bench.signals td a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.bench.signals td a:hover { color: var(--text); }
+#signals .panel + pre.code { margin-top: 24px; }
+@media (max-width: 720px) { .bench.signals td:nth-child(4), .bench.signals th:nth-child(4) { display: table-cell; } }
+@media (max-width: 560px) { .bench.signals th:nth-child(2), .bench.signals td:nth-child(2) { display: none; } }
+@media (max-width: 560px) { .code .note { display: none; } }
+
+/* Autopilot: the send path's answers. Reasons wrap; held ones read in the warning tone. */
+#autopilot pre.code { margin-bottom: 24px; }
+#autopilot .panel + .section__lead { margin-top: 24px; }
+.bench.autopilot td { white-space: normal; }
+.bench.autopilot td.q { width: 1%; white-space: nowrap; color: var(--muted); }
+.bench.autopilot td { color: var(--muted); }
+.bench.autopilot b { font-weight: 600; margin-right: 4px; }
+.bench.autopilot b.w { color: var(--warn); }
+.bench.autopilot b.g { color: var(--good); }
+@media (max-width: 720px) { .bench.autopilot td:nth-child(2), .bench.autopilot th:nth-child(2) { display: table-cell; } }

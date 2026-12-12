@@ -29,7 +29,7 @@ def test_top_help_lists_about_ten_commands(capsys):
         assert f"\n  {hidden} " not in out
     assert "openleads help all" in out
     assert 'openleads "find 30 rust devs in Berlin and email them"' in out
-    assert "(also: company, enrich, sources)" in out
+    assert "(also: company, enrich, sources, commons)" in out
 
 
 def test_help_all_lists_everything(capsys):
@@ -61,7 +61,7 @@ def test_every_hidden_command_has_a_home():
     p = cli.build_parser()
     visible = {c for _, names in cli.VISIBLE for c in names}
     for name in set(p._registrar.choices) - p._registrar.aliases:
-        assert name in visible or name in cli.HOME_OF or name == "help", name
+        assert name in visible or name in cli.HOME_OF or name in cli.SIBLINGS or name == "help", name
 
 
 def test_setup_dispatches(monkeypatch):

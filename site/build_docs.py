@@ -34,6 +34,7 @@ NAV = [
         ("web", "Web dashboard", "The local app: search, CRM, workflows, and analytics in your browser."),
     ]),
     ("Guides", [
+        ("customers", "Start from your website", "Give it your site: it says who buys what you sell, quoting your own page, then finds them."),
         ("finding", "Finding leads", "How one sentence is routed across the free sources, and what to do when a search comes back short."),
         ("workspace", "Workspace", "People, companies, lists, tasks, deals and data health."),
         ("sequences", "Sequences", "Multi-step email, call and LinkedIn cadences that run themselves."),
@@ -42,6 +43,12 @@ NAV = [
         ("sites", "Sites", "Pick a lead: the template, their details and the words are done for you. Preview it, then send the link."),
         ("ai", "Your model", "Use your Claude or ChatGPT subscription, an API key, or a free model to read requests, write and sort replies."),
         ("writing", "Writing emails", "How drafts are written from what OpenLeads knows, scored, and rewritten."),
+        ("outreach-txt", "outreach.txt", "The file where a company says how it wants to be contacted, and how OpenLeads follows it."),
+        ("glass-box", "Glass Box", "How every cold email says how the address was found, the receipt, erase, and One Unsubscribe."),
+        ("one-unsubscribe", "One Unsubscribe format", "The static-file format for a shared opt-out list that never learns who's being checked."),
+        ("autopilot", "Autopilot", "constitution.toml: limits an AI agent can't talk its way around, checked under every send, and a hash-chained ledger of what happened."),
+        ("signals", "Signals", "Stack changes at your companies and places new on the map, each with the page or record it came from."),
+        ("commons", "The Commons", "The open dataset of company email formats: what's in it, the rules that keep it anonymous, and how to use it."),
         ("deliverability", "Deliverability", "The seven-signal engine that decides what is safe to send."),
         ("sending", "Sending", "Connect a mailbox, warm up with seed inboxes, and send without burning your domain."),
         ("timed-runs", "Timed runs", "Cron and weekday schedules for searches and campaigns."),
@@ -72,12 +79,15 @@ def _map_url(url: str) -> str:
     path, _, frag = url.partition("#")
     frag = f"#{frag}" if frag else ""
     base = path.rsplit("/", 1)[-1]
-    if path.endswith(".md"):
+    up = path.startswith("../")             # docs/ links to a file at the repo root
+    if path.endswith(".md") and not up:
         stem = base[:-3]
         if stem in SLUGS:
             return f"{stem}.html{frag}"
         return f"{REPO}/blob/main/docs/{base}{frag}"
-    clean = path.lstrip("./").lstrip("../").replace("../", "")
+    clean = path
+    while clean.startswith(("./", "../")):
+        clean = clean.split("/", 1)[1]
     return f"{REPO}/blob/main/{clean}{frag}" if clean else url
 
 
@@ -276,7 +286,7 @@ GH_PATH = ("M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38
            " 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z")
 # Cache-busting for ../styles.css and docs.css. ?v=7 and ?v=8 were served with
 # older copies of styles.css and ?v=9 is the landing page's, so start past them.
-ASSET_V = "13"
+ASSET_V = "18"
 
 # Stroke icons on a 20px grid, drawn in currentColor. Defined once per page as
 # <symbol>s and placed with icon(); nothing else on the page is an icon.

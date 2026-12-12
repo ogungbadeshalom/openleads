@@ -100,8 +100,11 @@ def _send_drafts(drafts, dry_run=True, db=None, campaign="default", on_progress=
         email=d.get("email", ""), subject=d.get("subject", ""), body=d.get("body", ""),
         first_name=d.get("first_name", ""), organization=d.get("organization", ""),
         lint=d.get("lint") or {}, model=d.get("model", "")) for d in drafts]
-    return sender.send_drafts(objs, dry_run=dry_run, db=db, campaign=campaign,
-                              on_progress=on_progress or (lambda _r: None))
+    from openleads.autopilot import ledger
+    who = ledger.actor()
+    with ledger.acting_as("workflow" if who == "you" else f"{who} (workflow)"):
+        return sender.send_drafts(objs, dry_run=dry_run, db=db, campaign=campaign,
+                                  on_progress=on_progress or (lambda _r: None))
 
 
 def _export(leads, sink="csv", target=None):
@@ -127,8 +130,6 @@ def _verify_address(email, cache=None, db=None):
 
 def _notify(title: str, message: str, channel: str = "desktop", url: str = "") -> dict:
     """Desktop alert and/or a JSON POST. Never raises; returns what was attempted."""
-    import json
-    import urllib.request
 
     from openleads import settings
     from openleads.automate import history
@@ -138,15 +139,8 @@ def _notify(title: str, message: str, channel: str = "desktop", url: str = "") -
         out["desktop"] = True
     hook = url or (settings.get("notify_webhook") or "")
     if channel in ("webhook", "both") and hook:
-        body = json.dumps({"text": f"{title}: {message}", "title": title,
-                           "message": message}).encode()
-        req = urllib.request.Request(hook, data=body, method="POST",
-                                     headers={"Content-Type": "application/json"})
-        try:
-            urllib.request.urlopen(req, timeout=10).close()
-            out["webhook"] = "sent"
-        except Exception as e:  # noqa: BLE001 — a notification must never break a run
-            out["webhook"] = f"failed: {e}"
+        from openleads.signals.digest import post
+        out["webhook"] = post(hook, title, message)
     return out
 
 

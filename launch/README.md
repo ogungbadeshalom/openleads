@@ -3,6 +3,101 @@
 Everything needed to launch OpenLeads publicly. Nothing here is posted automatically:
 each post goes out from your own accounts, and you edit it first.
 
+## Status (2026-12-04)
+
+83 stars, 19 forks. Shipped 5.24.0 (`openleads customers yoursite.com`), 5.25.0 (Claude
+Code plugin, customers in the app, AGENTS.md, llms.txt), 5.25.1 (cleaner quotes, new
+README GIF) and 5.26.0 (`openleads lookalike`). npm is still 5.6.1 (EOTP).
+
+Done today:
+- [x] Live demo of the app on the website: https://samyrrrrrr990.github.io/openleads/demo/
+      (invented data; linked from the README and the landing page).
+- [x] README: leads with "give it your website", a new GIF (`launch/customers.tape`),
+      live demo, Claude Code plugin and Add to Cursor buttons.
+- [x] Repo description and topics: `claude-code`, `ai-agents` in; `python`, `gdpr` out.
+- [x] List PRs: karanb192/awesome-claude-skills#913, BehiSecc/awesome-claude-skills#1789.
+      Skipped: ComposioHQ (2,000+ open PRs, no merges since May), travisvn (no merges
+      since January), ccplugins (PRs and issues turned off).
+- [x] Fixed: "HVAC companies in Austin" returned every trade; each trade now searches
+      its own tag.
+- [x] Later the same day: 5.26.1 (Find more like this on a company, a website starter
+      in Ask), 5.27.1 (`openleads customers-of competitor.com`, "who uses X" in Ask
+      and the demo, MCP prompts, `/openleads:lookalike`). New GIF:
+      `docs/assets/customers-of.gif` (`customers-of.tape`).
+- [x] 5.28.0: `customers-of linear.app --watch` turns a competitor's new logo, case
+      study or testimonial into a signal. A good third post: "know when your
+      competitor lands a customer".
+
+Waiting on you:
+- [ ] **Show HN**, text in `queue/2026-12-04.md` (replaces the 12-02 draft).
+- [ ] X and Bluesky posts in the same file, with `docs/assets/customers.gif`.
+- [ ] npm: publish the latest (5.28.0) by hand with your passkey.
+- [ ] At 100 stars: awesome-claude-code's web form (by hand).
+- [ ] Claude plugin directory: submit at claude.ai/directory/manage, fields in
+      `queue/2026-12-04.md`.
+- [ ] **Glama** (unblocks punkpeye/awesome-mcp-servers#21418, the biggest MCP list):
+      OpenLeads is already listed at https://glama.ai/mcp/servers/Samyrrrrrr990/openleads
+      but unclaimed, with no release, so the PR's check waits. Sign in to Glama with
+      GitHub, press Claim (`glama.json` names you as maintainer), then add this
+      Dockerfile in Glama's admin tab (they only take it there):
+
+      ```dockerfile
+      FROM python:3.12-slim
+      RUN pip install --no-cache-dir openleads
+      ENV OPENLEADS_HOME=/data
+      CMD ["openleads", "mcp"]
+      ```
+
+      Their check only needs the server to start and list its tools.
+- [ ] e2b-dev/awesome-ai-agents#2138 asks for their CLA to be signed (a legal
+      agreement, so yours to decide; the link is in the PR's bot comment).
+- [x] Merged: TensorBlock/awesome-mcp-servers#7755. Also opened:
+      MobinX/awesome-mcp-list#1687.
+
+## Status (2026-12-02)
+
+82 stars, 19 forks. Shipped 5.22.0 (Hacker News signals), 5.23.0 (morning signals
+digest to Slack or Discord) and 5.23.1 (fixes, and a new README with a demo GIF from
+`launch/demo.tape`). npm is still 5.6.1 (EOTP).
+
+Done today:
+- [x] List submissions: TensorBlock/awesome-mcp-servers#7755,
+      e2b-dev/awesome-ai-agents#2138, slavakurilyak/awesome-ai-agents#1124 (their
+      issue form). Skipped: RunaCapital (100+ stars and a company), Ibexoft (needs a
+      custom domain), awesome-python-applications ("well-known" bar), and
+      awesome-claude-code (100 stars; web form only, so by hand once we're there).
+- [x] PyCoder's Weekly submission form; Console.dev tool-suggestion email.
+- [x] Good first issues #39, #40, #41; shipped notes on RFC #37.
+
+Waiting on you:
+- [ ] **Show HN**, text in `queue/2026-12-02.md`.
+- [ ] npm: publish 5.23.1 by hand with your passkey.
+- [ ] SustVest's licensing email (Sept 16) has no reply in its thread.
+
+## Status (2026-12-01)
+
+82 stars, 19 forks. 5.6.2 is on PyPI and GitHub Releases, and the MCP Registry entry
+was republished. It fixes the GitHub Action, which had failed to load on every tag
+since 4.5.0. npm is still on 5.6.1: CI can't pass npm's 2FA (EOTP).
+
+Done today:
+- [x] PR #31 closed with thanks; its pre-send hook shipped in 5.3.0, as the
+      contributor asked.
+- [x] `ROADMAP.md` with five features, and RFC issues #34 to #38 (#34 and #36 pinned).
+- [x] README: current app screenshots, "one tool instead of five subscriptions", the
+      roadmap, and the Glama badge that awesome-mcp-servers now requires.
+- [x] awesome-mcp-servers resubmitted with the badge: punkpeye/awesome-mcp-servers#21418
+      (#16344 was closed for missing the Glama listing).
+- [x] awesome-open-source-alternatives: listed (applied in their commit 4044313).
+
+Waiting on you:
+- [ ] npm 5.6.2: `cd npm && cp ../LICENSE LICENSE && npm publish --access public`
+      (approve with your passkey in the browser).
+- [ ] **Show HN** (never posted for 5.5): text in `queue/2026-12-01.md`.
+- [ ] Reddit and X/Bluesky posts in the same file.
+- [ ] Ship notes are dry runs until the X, Bluesky and dev.to secrets are set (see below).
+- [ ] @xmejl asked on PR #26 whether there's a small paid maintenance task. Your call.
+
 ## Status (2026-11-12)
 
 5.5.0 is out on PyPI, npm and GitHub Releases, and the new site is live. The HN and

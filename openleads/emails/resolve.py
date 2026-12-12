@@ -129,6 +129,7 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
                 "disposable": False,
                 "free_provider": is_free_provider(domain),
                 "groundtruth_exact": True,
+                "found_on": "source",
                 "role_account": is_role_account(known),
                 "common_pattern": is_common_pattern(known, full_name) if full_name else False,
                 "mx_provider": mxmod.classify_provider(ghosts),
@@ -137,7 +138,7 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
                 gsig.update(mxmod.dns_health(domain, cache=cache))
             else:
                 gsig["mx_unknown"] = True     # published, but DNS couldn't be checked
-            patterns.learn_from_email(db, known, full_name)
+            patterns.learn_from_email(db, known, full_name, published=True)
             return _emit(known, gsig)
 
     if not ordered:
@@ -166,10 +167,11 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
 
     # --- source-provided real email = instant ground truth ------------------ #
     gt_exact = None
+    found_on = ""
     known = (known_email or "").lower().strip()
     if known and "@" in known and known.endswith("@" + domain):
-        gt_exact = known
-        patterns.learn_from_email(db, gt_exact, full_name)
+        gt_exact, found_on = known, "source"
+        patterns.learn_from_email(db, gt_exact, full_name, published=True)
 
     # --- ground-truth harvest (default-on): real addresses beat any guess --- #
     # Site scraping is cheap, cached, and the single biggest accuracy lever (the
@@ -188,6 +190,8 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
         site_match = [e for e in site if e in ordered]
         for e in person_on_domain + site_match:
             gt_exact = e
+            found_on = ("github" if e in person_on_domain
+                        else groundtruth.page_of(domain, e, cache))
             break
         # Even a non-matching on-domain address teaches the domain's pattern, so
         # every *other* person at this domain is built from an observed shape. We
@@ -196,13 +200,15 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
         # bogus "{first}" shape, so those are skipped.
         for e in site:
             if e.endswith("@" + domain) and _is_structured_personal(e):
-                patterns.learn_from_email(db, e, _name_for_address(e))
+                patterns.learn_from_email(db, e, _name_for_address(e), published=True)
         if gt_exact:
-            patterns.learn_from_email(db, gt_exact, full_name)
+            patterns.learn_from_email(db, gt_exact, full_name, published=True)
 
     if gt_exact:
         best = gt_exact
         signals["groundtruth_exact"] = True
+        if found_on:
+            signals["found_on"] = found_on
         signals["common_pattern"] = is_common_pattern(best, full_name)
         signals["role_account"] = is_role_account(best)
         return _emit(best, signals)
@@ -254,6 +260,8 @@ def find_email(full_name: str, domain: str, cache=None, db=None,
     # truth, site scrape, SMTP-verified, Gravatar-confirmed), so a candidate built
     # from it is evidence-backed, not a blind guess — the scorer can trust it.
     signals["observed_pattern"] = learned
+    if learned and patterns.matches_commons(db, best, full_name):
+        signals["commons_pattern"] = True
     return _emit(best, signals)
 
 

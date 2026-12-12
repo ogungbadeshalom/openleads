@@ -46,6 +46,21 @@ def _sentence(text: str) -> str:
     return text if text[-1] in ".!?\"'}" else text + "."
 
 
+def article(phrase: str) -> str:
+    """``a`` or ``an`` before ``phrase``, by sound: an Account Executive, an SDR."""
+    first = (phrase or "").strip().split(" ")[0]
+    if not first:
+        return "a"
+    if first.isupper() and first.isalpha() and len(first) <= 5:
+        return "an" if first[0] in "AEFHILMNORSX" else "a"
+    low = first.lower()
+    if low.startswith(("uni", "use", "usu", "eu", "one")):
+        return "a"
+    if low.startswith(("hour", "honest", "heir")):
+        return "an"
+    return "an" if low[0] in "aeiou" else "a"
+
+
 def possessive(name: str) -> str:
     """"Acme's", "Helio Payments'" (and a {{variable}} gets the plain 's)."""
     if name.endswith("}}"):
@@ -104,7 +119,12 @@ def values(b: Brief) -> dict:
         "topic_object": b.topic_object, "topic_short": b.topic_short,
         "Topic_short": b.topic_short[:1].upper() + b.topic_short[1:],
         "who": who, "vertical_noun": L.AUDIENCE.get(b.vertical, L.AUDIENCE["general"])[2],
-        "hiring_detail": f" for a {hiring['detail']}" if hiring.get("detail") else "",
+        "hiring_detail": (f" for {article(hiring['detail'])} {hiring['detail']}"
+                          if hiring.get("detail") else ""),
+        "stack_change": (b.signal("stack") or {}).get("text", ""),
+        "launch_site": (b.signal("launch") or {}).get("text", ""),
+        "build_repo": (b.signal("building") or {}).get("text", ""),
+        "news_item": (b.signal("news") or {}).get("text", ""),
         "hiring_source": hiring.get("source", ""),
         "batch_detail": f" ({yc['detail']})" if yc.get("detail") else "",
         "repo": repo, "repo_real": repo if repo and repo != "your profile" else "",
@@ -117,6 +137,7 @@ def values(b: Brief) -> dict:
         "city": b.city, "sender_org": b.sender.get("org", ""),
         "sender_name": b.sender.get("name", ""), "offer": offer,
         "proof": _sentence(b.sender.get("proof", "")),
+        "wanted": _join(b.wanted[:2]),
         "pain1": pains[0].format(who=who) if len(pains) > 0 else "",
         "pain2": pains[1].format(who=who) if len(pains) > 1 else "",
         "pitch": pitch_lines(b.sender.get("pitch", "")),
@@ -160,12 +181,16 @@ def best(options, b: Brief, v: dict) -> list:
 
 # Which brief facts a requirement corresponds to (for the explanation + scoring).
 _REQ_FACT = {"signal.hiring": "signal.hiring", "signal.yc": "signal.yc",
+             "signal.stack": "signal.stack", "signal.opening": "signal.opening",
+             "signal.launch": "signal.launch", "signal.building": "signal.building",
+             "signal.news": "signal.news",
              "signal.hn_post": "signal.hn_post", "signal.github": "signal.github",
              "signal.paper": "signal.paper", "signal.producthunt": "signal.producthunt",
              "company.description": "company.description", "tech2": "company.tech",
              "tech_topic": "company.tech", "tech_overlap": "company.tech",
              "employees": "company.size", "company": "company.name",
-             "person.title": "person.title", "person.bio": "person.bio"}
+             "person.title": "person.title", "person.bio": "person.bio",
+             "company.wanted": "company.wanted"}
 
 
 def facts_of(req) -> list:

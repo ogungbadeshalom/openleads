@@ -9,6 +9,9 @@ no dependencies. Add it to any MCP client:
 Tools:
 
 * ``find_leads``   — "dentists in Austin" → people + verified emails
+* ``customers_for_site`` — a website → who buys from it (with quotes), and optionally them
+* ``find_lookalikes`` — a customer's website → more businesses like it
+* ``named_customers`` — a company's website → the customers it names there, with sources
 * ``find_email``   — a name + company domain → the most likely address, with evidence
 * ``verify_email`` — check one address: safe / risky / bad, and why
 * ``list_sources`` — what OpenLeads can search
@@ -74,6 +77,84 @@ TOOLS = [
         },
     },
     {
+        "name": "customers_for_site",
+        "description": (
+            "Start from a website: read it, say who buys what it sells (up to three kinds of "
+            "buyer, each with the exact words on the site that point to it), and turn each "
+            "into a search. With run=true it also finds them (deliverable emails only) and "
+            "saves them to the list 'Customers for <site>'. Never sends anything. Use it when "
+            "someone asks 'who should I sell to?' or 'find customers for my site'."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site": {"type": "string", "description": "The website, e.g. 'acme.com'."},
+                "place": {"type": "string",
+                          "description": "Where to look for local businesses, e.g. 'Austin' "
+                                         "(default: the address on the site)."},
+                "run": {"type": "boolean", "default": False,
+                        "description": "Also find the people (otherwise only the plan)."},
+                "count": {"type": "integer", "minimum": 1, "maximum": 25, "default": 5,
+                          "description": "People per kind of buyer."},
+                "budget_seconds": {"type": "integer", "minimum": 10, "maximum": 300,
+                                   "default": DEFAULT_BUDGET,
+                                   "description": "Total time limit, shared by the searches."},
+            },
+            "required": ["site"],
+        },
+    },
+    {
+        "name": "find_lookalikes",
+        "description": (
+            "More like one customer: read a customer's website, say what kind of business "
+            "it is (with the exact words on its site that say so) and where, and turn that "
+            "into a search for more like it. With run=true it also finds them (deliverable "
+            "emails only) and saves them to the list 'Like <site>'. Never sends anything. Use "
+            "it for 'find more customers like acme.com' or 'lookalikes of my best client'."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site": {"type": "string",
+                         "description": "The customer's website, e.g. 'northwind-dental.com'."},
+                "place": {"type": "string",
+                          "description": "Where to look, e.g. 'Dallas' (default: the city on "
+                                         "their site)."},
+                "run": {"type": "boolean", "default": False,
+                        "description": "Also find them (otherwise only the plan)."},
+                "count": {"type": "integer", "minimum": 1, "maximum": 25, "default": 10,
+                          "description": "How many to find."},
+                "budget_seconds": {"type": "integer", "minimum": 10, "maximum": 300,
+                                   "default": DEFAULT_BUDGET,
+                                   "description": "Time limit for the search."},
+            },
+            "required": ["site"],
+        },
+    },
+    {
+        "name": "named_customers",
+        "description": (
+            "The customers a company names on its own website: its logo wall ('Trusted "
+            "by ...'), case studies and testimonials. Each comes with the page it was found "
+            "on; a website is given only when the case study or logo links to it, the name "
+            "is a domain, or that site's own title says the name (domain_from says which). "
+            "Investor, press and integration logos are left out. With save=true the ones "
+            "with a website are saved as companies on the list 'Named by <site>'; with "
+            "watch=true a signal comes whenever the site names a new customer. Use it "
+            "for 'who uses competitor.com' or 'who are acme.com's customers'. Never sends."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "site": {"type": "string", "description": "The company's website, e.g. 'linear.app'."},
+                "save": {"type": "boolean", "default": False,
+                         "description": "Save the ones with a website as companies on a list."},
+                "watch": {"type": "boolean", "default": False,
+                          "description": "Watch the site: a 'customer' signal whenever it "
+                                         "names a new customer (checked about daily)."},
+            },
+            "required": ["site"],
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+    },
+    {
         "name": "find_email",
         "description": "Find the most likely work email for a person at a company domain.",
         "inputSchema": {
@@ -98,6 +179,27 @@ TOOLS = [
         "name": "list_sources",
         "description": "List the public data sources OpenLeads can search.",
         "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "check_outreach_txt",
+        "description": "Read a company's /.well-known/outreach.txt: whether it accepts cold "
+                       "email, where cold email should go, what it's looking for and what it "
+                       "doesn't want. Give `to` (and what you'd say in `message`) to learn "
+                       "whether an email there would be sent or held, and why.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "domain": {"type": "string", "description": "Company domain, e.g. 'acme.com'."},
+                "to": {"type": "string", "description": "The address you'd email (optional)."},
+                "message": {"type": "string",
+                            "description": "What the email is about: subject, body or pitch "
+                                           "(optional; checked against Unwanted)."},
+                "follow_up": {"type": "boolean",
+                              "description": "True if this would be a follow-up, not a first "
+                                             "email (optional)."},
+            },
+            "required": ["domain"],
+        },
     },
 ]
 for _t in TOOLS:
@@ -154,8 +256,77 @@ def _save_found(db, leads, list_name: str) -> dict:
     return {"list": lst["name"], "saved": len(emails), "new": new}
 
 
+def _customers(args: dict, cache, db, like: bool = False) -> dict:
+    from openleads import customers
+    site = customers.clean_domain(str(args.get("site") or ""))
+    if not site:
+        raise ValueError("site is required")
+    place = str(args.get("place") or "")
+    p = customers.lookalike(site, place=place, cache=cache) if like else \
+        customers.plan(site, place=place, cache=cache)
+    out = {"plan": p.to_dict()}
+    if p.error or not args.get("run"):
+        if p.runnable() and not p.error:
+            out["next"] = "Call again with run=true to find them."
+        return out
+    jobs = p.runnable()
+    if not jobs:
+        out["hint"] = "These are local businesses: give a place."
+        return out
+    total = max(10, min(int(args.get("budget_seconds") or DEFAULT_BUDGET), 300))
+    res = customers.find(p, count=max(1, min(int(args.get("count") or (10 if like else 5)), 25)),
+                         budget=max(10, total // len(jobs)), cache=cache, db=db)
+    out.update(count=len(res["leads"]), by_audience=res["by_audience"], saved=res["saved"],
+               leads=[_lead_dict(x) for x in res["leads"]])
+    return out
+
+
+AGENT = ""          # the name this server was started with: openleads mcp --as NAME
+
+
+def _scope():
+    from openleads.autopilot import constitution, scopes
+    return scopes.allowed(constitution.load(), AGENT)
+
+
+def listed_tools() -> list:
+    """The tools this agent may use, by the constitution's [agents] section."""
+    from openleads.autopilot import scopes
+    caps = _scope()
+    return [t for t in all_tools() if scopes.may(caps, t["name"])]
+
+
+def _changes_things(name: str) -> bool:
+    for t in all_tools():
+        if t["name"] == name:
+            return not (t.get("annotations") or {}).get("readOnlyHint", False)
+    return False
+
+
 def call_tool(name: str, args: dict) -> dict:
-    """Run one tool and return a JSON-ready result (raises on bad input)."""
+    """Run one tool as the agent and return a JSON-ready result (raises on bad input).
+
+    Everything it sends is recorded in the ledger as asked for by ``agent``, and a tool
+    that changes something is ledgered itself, failed or not."""
+    from openleads.autopilot import ledger, scopes
+    with ledger.acting_as(f"agent ({AGENT})" if AGENT else "agent"):
+        caps = _scope()
+        if not scopes.may(caps, name):
+            ledger.note_tool(name, args or {}, error="not allowed by the constitution's [agents]",
+                             refused=True)
+            raise PermissionError(scopes.refusal(name, AGENT, caps))
+        try:
+            out = _call_tool(name, args)
+        except Exception as e:
+            if _changes_things(name):
+                ledger.note_tool(name, args or {}, error=str(e) or type(e).__name__)
+            raise
+        if _changes_things(name):
+            ledger.note_tool(name, args or {})
+        return out
+
+
+def _call_tool(name: str, args: dict) -> dict:
     from openleads.cache.store import Cache
     from openleads.db import DB
     args = args or {}
@@ -194,12 +365,41 @@ def call_tool(name: str, args: dict) -> dict:
             if args.get("save_to_list") and leads:
                 out["saved"] = _save_found(db, leads, str(args["save_to_list"]))
             return out
+        if name == "customers_for_site":
+            return _customers(args, cache, db)
+        if name == "find_lookalikes":
+            return _customers(args, cache, db, like=True)
+        if name == "named_customers":
+            from openleads import named
+            site = str(args.get("site") or "").strip()
+            if not site:
+                raise ValueError("site is required")
+            res = named.read(site, cache=cache)
+            out = res.to_dict()
+            out["saved"] = named.save(res, db) if args.get("save") and res.names else None
+            if args.get("watch") and not res.error:
+                from openleads.signals import rivals
+                rivals.watch(db, res)
+                out["watching"] = True
+            if not res.names and not res.error:
+                out["hint"] = ("It names no customers that can be read: logos drawn without "
+                               "a name can't be. Try its /customers page in a browser.")
+            return out
         if name == "find_email":
             from openleads.emails.resolve import find_email
             nm, dom = str(args.get("name") or ""), str(args.get("domain") or "")
             if not nm or not dom:
                 raise ValueError("name and domain are required")
             return _email_dict(find_email(nm, dom, cache=cache, db=db))
+        if name == "check_outreach_txt":
+            from openleads.outreach import outreach_txt as ot
+            to = str(args.get("to") or "").strip().lower()
+            dom = str(args.get("domain") or "").strip().lower() or ot.domain_of(to)
+            if not dom:
+                raise ValueError("domain is required")
+            return ot.report(ot.lookup(dom, cache=cache), dom, db=db, to=to,
+                             message=str(args.get("message") or ""),
+                             step=2 if args.get("follow_up") else 1)
         if name == "verify_email":
             from openleads.emails.resolve import verify_address
             return _email_dict(verify_address(str(args.get("email") or ""), cache=cache, db=db),
@@ -229,7 +429,8 @@ def handle(msg: dict) -> dict | None:
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
         return ok({
             "protocolVersion": version,
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False},
+                             "prompts": {"listChanged": False}},
             "serverInfo": {"name": "openleads", "version": __version__},
             "instructions": ("Use find_leads with a plain-English description of the "
                              "people or businesses wanted. Emails marked evidence="
@@ -245,7 +446,16 @@ def handle(msg: dict) -> dict | None:
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": all_tools()})
+        return ok({"tools": listed_tools()})
+    if method == "prompts/list":
+        from openleads import mcp_prompts
+        return ok({"prompts": mcp_prompts.listed()})
+    if method == "prompts/get":
+        from openleads import mcp_prompts
+        try:
+            return ok(mcp_prompts.get(str(params.get("name") or ""), params.get("arguments")))
+        except (KeyError, ValueError) as e:
+            return err(-32602, str(e).strip("'\""))
     if method == "tools/call":
         name = params.get("name", "")
         try:

@@ -50,6 +50,36 @@ TOOLS = [
      "description": ("Everything about one contact: profile, company, tags, lists, notes, open "
                      "tasks, deals, sequences they're in, and recent activity."),
      "inputSchema": _obj({"email": _S}, ["email"])},
+    {"name": "list_signals", "annotations": {**_RO, "title": "Signals"},
+     "description": ("Recent signals, newest first: a company in the workspace changed the "
+                     "tools on its website, posted new roles on its job board (sales roles "
+                     "first, in `detail.sales`), set up a new site on its own domain (`launch`, "
+                     "from the public certificate logs, in `detail.names`), published a new public "
+                     "repo on GitHub (`building`, in `detail.repos`), launched or reached the "
+                     "front page on Hacker News (`news`, in `detail.stories`), a watched site "
+                     "named a new customer (`customer`, from customers-of --watch), or a business was "
+                     "newly added to the map. Each has an `evidence` link to the page, posting "
+                     "or record it came from."),
+     "inputSchema": _obj({"limit": {"type": "integer"},
+                          "kind": {"type": "string",
+                                   "enum": ["stack", "opening", "hiring", "launch",
+                                            "building", "news", "customer"]}})},
+    {"name": "get_constitution", "annotations": {**_RO, "title": "Constitution"},
+     "description": ("What OpenLeads will and won't send, whoever asks, from the user's "
+                     "constitution.toml: the daily email budget and what's left today, who a "
+                     "first email may go to (fit grade, countries), phrases that hold an email, "
+                     "and reply words that hand a conversation to a person. The engine enforces "
+                     "these under every send, including approve_draft. Read it before proposing "
+                     "sends. `plain` says it in words; `ledger` says whether the record of every "
+                     "send and tool call still checks; `autonomy` says whether unattended first "
+                     "emails still wait for approval and how far the record is from earning "
+                     "sending on their own."),
+     "inputSchema": _obj({})},
+    {"name": "contact_receipt", "annotations": {**_RO, "title": "Contact receipt"},
+     "description": ("What you keep about one person and how you got it: where the address "
+                     "came from, why they fit, every field, email and note. `text` is ready to "
+                     "send when someone asks \"where did you get my email?\"."),
+     "inputSchema": _obj({"email": _S}, ["email"])},
     {"name": "search_companies", "annotations": {**_RO, "title": "Search companies"},
      "description": ("Search companies in the workspace by text, technology they use (e.g. "
                      "HubSpot, Shopify), industry or stage. Returns people counts and tech stack."),
@@ -90,6 +120,18 @@ TOOLS = [
          "variants": {"type": "integer", "minimum": 1, "maximum": 5, "default": 1},
          "tone": {"type": "string", "enum": ["plain", "warm", "direct", "casual"]},
          "use_llm": {"type": "boolean", "description": "false = built-in writer only."}})},
+    {"name": "draft_from_signal", "annotations": {"readOnlyHint": False, "openWorldHint": False,
+                                                  "destructiveHint": False,
+                                                  "title": "Draft from a signal"},
+     "description": ("Act on a signal from list_signals: write emails to the people saved at "
+                     "that company (best ICP fit first), each opening with what changed, and "
+                     "queue them for the user's approval in Today. Nothing is sent. People "
+                     "who opted out, are already talking, were emailed in the last two weeks "
+                     "or already have an email waiting are left out."),
+     "inputSchema": _obj({
+         "id": {"type": "integer", "description": "The signal's id from list_signals."},
+         "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 3,
+                   "description": "At most this many emails."}}, ["id"])},
     {"name": "workspace_stats", "annotations": {**_RO, "title": "Workspace stats"},
      "description": ("The workspace at a glance: contacts, sends, reply rate, tasks due, "
                      "pipeline, ICP grades and data-quality issues."),
@@ -172,6 +214,29 @@ def get_contact(db, args: dict) -> dict:
     }
 
 
+def list_signals(db, args: dict) -> dict:
+    from openleads import signals
+    rows = signals.recent(db, limit=int(args.get("limit") or 20), kind=str(args.get("kind") or ""))
+    return {"signals": rows, "unseen": signals.unseen(db)}
+
+
+def get_constitution(db, args: dict) -> dict:
+    from openleads import mcp
+    from openleads.autopilot import constitution, scopes
+    caps = mcp._scope()
+    return {**constitution.status(db),
+            "agent": {"name": mcp.AGENT or scopes.DEFAULT,
+                      "may": list(caps if caps is not None else scopes.CAPABILITIES)}}
+
+
+def contact_receipt(db, args: dict) -> dict:
+    from openleads.outreach import glassbox
+    r = glassbox.receipt(db, str(args.get("email") or ""))
+    if r is None:
+        raise ValueError(f"{args.get('email')} is not in the workspace")
+    return {**r, "text": glassbox.receipt_text(r)}
+
+
 def search_companies(db, args: dict) -> dict:
     from openleads.workspace import companies
     f: dict = {}
@@ -245,6 +310,11 @@ def workspace_stats(db, args: dict) -> dict:
             "duplicate_groups": hl["duplicates"]["groups"]}
 
 
+def draft_from_signal(db, args: dict) -> dict:
+    from openleads.signals import act
+    return act.draft(db, args.get("id"), limit=min(10, int(args.get("limit") or act.LIMIT)))
+
+
 def draft_email(db, args: dict) -> dict:
     from openleads.writing import write_email
     lead = None
@@ -281,6 +351,10 @@ def draft_email(db, args: dict) -> dict:
 
 
 HANDLERS = {
+    "list_signals": list_signals,
+    "draft_from_signal": draft_from_signal,
+    "get_constitution": get_constitution,
+    "contact_receipt": contact_receipt,
     "search_contacts": search_contacts, "get_contact": get_contact,
     "search_companies": search_companies, "get_company": get_company,
     "list_tasks": list_tasks, "pipeline": pipeline, "list_sequences": list_sequences,

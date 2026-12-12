@@ -290,6 +290,7 @@ def cmd_company(args) -> int:
 def cmd_mcp(args) -> int:
     """Run the MCP server on stdio (for Claude Desktop, Cursor, …)."""
     from openleads import mcp
+    mcp.AGENT = (getattr(args, "as_name", "") or "").strip()
     return mcp.serve()
 
 
@@ -1025,6 +1026,7 @@ def _add_query_flags(p, with_output=True):
 
 # The top-level help lists commands by what they're for, not alphabetically.
 QUICK_START = (
+    ("openleads customers yoursite.com", "who buys what you sell, and their emails"),
     ('openleads find "dentists in Austin"', "find people + verified emails"),
     ('openleads find "fintech founders" -n 25 -o leads.csv', "save them as a CSV"),
     ('openleads find "agencies in Miami" --format json | jq', "pipe clean JSON"),
@@ -1032,9 +1034,12 @@ QUICK_START = (
     ("openleads", "chat: just type what you want"),
 )
 COMMAND_GROUPS = (
-    ("Find", ("find", "company", "verify", "enrich", "sources")),
-    ("Outreach", ("write", "run", "inbox", "drip")),
-    ("Automate", ("workflow", "recipe", "watch", "schedule", "runs", "assistant")),
+    ("Find", ("customers", "lookalike", "customers-of", "find", "company", "verify", "enrich", "sources",
+              "commons", "signals")),
+    ("Outreach", ("write", "run", "inbox", "drip", "outreach-txt", "receipt", "erase",
+                  "optout")),
+    ("Automate", ("workflow", "recipe", "watch", "schedule", "runs", "assistant",
+                  "constitution", "ledger")),
     ("Workspace", ("today", "people", "companies", "lists", "seq", "tasks", "deals", "import",
                    "export", "dedupe", "stats", "backup", "demo")),
     ("Setup", ("setup", "help", "init", "config", "doctor", "cache", "web", "chat", "mcp",
@@ -1069,20 +1074,25 @@ class _Registrar:
 # 5.3: about ten commands up front. Everything else still works, listed under
 # `openleads help all`, and points at its new home the first time you use it.
 VISIBLE = (("Start", ("today", "web")),
-           ("Find", ("find", "verify")),
+           ("Find", ("customers", "find", "verify", "signals")),
            ("Reach out", ("write", "send")),
            ("Work", ("people", "workflow")),
            ("Setup", ("setup", "mcp")))
-RELATED = {"find": ("company", "enrich", "sources"),
-           "send": ("run", "drip", "inbox", "campaign"),
-           "people": ("companies", "lists", "seq", "tasks", "deals", "import", "export",
-                      "dedupe", "stats", "backup", "crm"),
-           "workflow": ("recipe", "watch", "schedule", "runs"),
+RELATED = {"find": ("company", "enrich", "sources", "commons"),
+           "customers": ("lookalike", "customers-of"),
+           "send": ("run", "drip", "inbox", "campaign", "outreach-txt", "optout"),
+           "people": ("receipt", "erase", "companies", "lists", "seq", "tasks", "deals",
+                      "import", "export", "dedupe", "stats", "backup", "crm"),
+           "workflow": ("recipe", "watch", "schedule", "runs", "constitution", "ledger"),
            "setup": ("init", "config", "doctor", "cache", "bench"),
            "web": ("demo",)}
-HOME_OF = {old: new for new, olds in RELATED.items() for old in olds}
+# Shown next to their parent in the short help, but they never lived anywhere else, so
+# running one doesn't get a "now lives under" tip.
+SIBLINGS = {"lookalike", "customers-of"}
+HOME_OF = {old: new for new, olds in RELATED.items() for old in olds if old not in SIBLINGS}
 HOME_OF.update({"assistant": '"..."', "chat": '"..."'})
 SHORT_START = (
+    ("openleads customers yoursite.com", "who buys what you sell, and their emails"),
     ('openleads "find 30 rust devs in Berlin and email them"', "say it; see the plan; run it"),
     ("openleads today", "replies, emails to approve, tasks"),
     ('openleads find "dentists in Austin" -o leads.csv', "people + verified emails"),
@@ -1110,6 +1120,7 @@ def _full_help(helps: dict) -> str:
     lines = ["quick start:"]
     lines += [f"  {cmd:<{width}}  {what}" for cmd, what in QUICK_START]
     listed = set()
+    col = max([10] + [len(n) for n in helps])
     for title, names in COMMAND_GROUPS:
         lines += ["", f"{title.lower()}:"]
         for name in names:
@@ -1118,10 +1129,10 @@ def _full_help(helps: dict) -> str:
             note = _LEGACY_NOTES.get(name)
             if note:
                 text = f"{text} ({note})" if text else note
-            lines.append(f"  {name:<10} {text}")
+            lines.append(f"  {name:<{col}} {text}")
     extra = [n for n in helps if n not in listed]
     if extra:                                  # anything registered later still shows
-        lines += ["", "more:"] + [f"  {n:<10} {helps[n]}" for n in extra]
+        lines += ["", "more:"] + [f"  {n:<{col}} {helps[n]}" for n in extra]
     lines += ["", "Run `openleads <command> --help` for a command's options."]
     return "\n".join(lines)
 
@@ -1129,9 +1140,9 @@ def _full_help(helps: dict) -> str:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="openleads",
-        description="Free, open-source Apollo alternative — one search box fans out across\n"
-                    "public sources (local businesses, startups, companies, devs…), finds the\n"
-                    "people, verifies emails, and automates outreach. Keyless, local, $0.",
+        description="Describe a customer; get the people, and who just changed. One search\n"
+                    "fans out across public sources, labels every email with how it was\n"
+                    "found, and watches your companies for signals. Local, keyless, free.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--version", action="version", version=f"openleads {__version__}")
@@ -1194,7 +1205,23 @@ def build_parser() -> argparse.ArgumentParser:
     co.add_argument("--no-cache", action="store_true", help="refetch instead of using the cache")
     co.set_defaults(func=cmd_company)
 
+    from openleads import cli_outreach_txt
+    cli_outreach_txt.add_parser(sub)
+    from openleads import cli_glassbox
+    cli_glassbox.add_parser(sub)
+    from openleads import cli_commons
+    cli_commons.add_parser(sub)
+    from openleads import cli_customers, cli_named, cli_signals
+    cli_customers.add_parser(sub)
+    cli_named.add_parser(sub)
+    cli_signals.add_parser(sub)
+    from openleads import cli_autopilot
+    cli_autopilot.add_parser(sub)
+
     mc = sub.add_parser("mcp", help="run as an MCP server (Claude Desktop, Cursor, Claude Code)")
+    mc.add_argument("--as", dest="as_name", default="", metavar="NAME",
+                    help="the agent's name: its scope comes from [agents] NAME in "
+                         "constitution.toml, and the ledger records it")
     mc.set_defaults(func=cmd_mcp)
 
     bn = sub.add_parser("bench", help="run real queries against live sources and score them")

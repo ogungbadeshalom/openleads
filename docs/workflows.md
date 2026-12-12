@@ -92,6 +92,7 @@ fields `openleads find --format json` prints.
 | **Schedule** | Runs on a schedule: `weekdays 9am`, `every 2h`, `mon,wed 14:00`, or cron like `0 9 * * 1-5`. |
 | **New leads** | Searches on a schedule and passes on only leads at companies it hasn't seen before (a watcher inside a workflow). The first real run remembers everything it finds. |
 | **Reply received** | Fires for contacts who replied since the last run. It can scan your inbox first (IMAP); a run with no replies ends quietly and isn't logged. |
+| **Signal** | Fires for each new [signal](signals.md) since the last run: hiring, a stack change, or a place new on the map, optionally only when it mentions a word ("sales", "Intercom"). Company signals pass on the contacts you've saved at that company; places pass on the business. Each item carries `{{signal}}` for templates, and Write email opens with the signal itself. |
 
 ### Leads
 
@@ -151,6 +152,8 @@ branches*, which marks the run as partial and lets unrelated branches finish.
 | `re-engage-unresponsive` | Weekly: contacts quiet for 30+ days get a check-in; no reply in 5 days becomes a call task. |
 | `enrich-csv-hubspot` | By hand: enrich a CSV, push safe contacts to HubSpot, list the rest for review. |
 | `drip-with-follow-up` | Find, email, wait three business days, then a call or LinkedIn task for anyone who didn't reply. |
+| `hiring-for-sales` | When a company in your workspace posts a sales role, write to the best-fit person saved there (one per company, nobody emailed in the last 30 days). The email opens with the posting and always waits for approval. |
+| `new-site-or-repo` | When a company sets up a new site or publishes a repo, a task for today with the signal's headline and link. |
 
 New workflows from templates start paused and not live.
 

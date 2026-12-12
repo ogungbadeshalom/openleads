@@ -94,6 +94,42 @@ SCHEMA: tuple[Setting, ...] = (
     # Discovery
     Setting("github_token", ("GITHUB_TOKEN",), True, "str", "",
             "discover", "GitHub token — raises API rate limits & enables commit-email ground truth."),
+    Setting("signals_stack", (), False, "bool", True,
+            "discover", "During scheduled runs, re-check your companies' websites once a week "
+                        "and add a signal when one adds or removes a tool."),
+    Setting("signals_hiring", (), False, "bool", True,
+            "discover", "During scheduled runs, look at your companies' public job boards once a "
+                        "week and add a signal when they post new roles."),
+    Setting("signals_launch", (), False, "bool", True,
+            "discover", "During scheduled runs, look up your companies' domains in the public "
+                        "certificate logs (Cert Spotter) and add a signal when one sets up a new "
+                        "site, like careers.acme.com. A few companies an hour, each about weekly."),
+    Setting("signals_building", (), False, "bool", True,
+            "discover", "During scheduled runs, look at the GitHub organization your companies' "
+                        "homepages link to and add a signal when one publishes a new public repo."),
+    Setting("signals_news", (), False, "bool", True,
+            "discover", "During scheduled runs, ask Hacker News' public search about your "
+                        "companies' sites and add a signal when one of them launches or is "
+                        "on the front page. A few companies an hour, each about daily."),
+    Setting("signals_customers", (), False, "bool", True,
+            "discover", "During scheduled runs, re-read the sites you watch with "
+                        "`openleads customers-of <site> --watch` about once a day and add a "
+                        "signal when one names a new customer (a logo, case study or "
+                        "testimonial)."),
+    Setting("signals_digest", (), False, "bool", True,
+            "discover", "Once a morning, post the new signals to notify_webhook (Slack, "
+                        "Discord, Teams, ntfy or any webhook), each with its source link. "
+                        "Nothing is posted on a day with nothing new."),
+    Setting("signals_digest_hour", (), False, "int", 8,
+            "discover", "The hour (0-23, this computer's time) the signals digest goes out, "
+                        "or the first scheduled run after it."),
+    Setting("commons_auto", (), False, "bool", True,
+            "discover", "Refresh the Commons (open company email formats) once a week when a "
+                        "search starts. It downloads the whole file, so it reveals nothing about "
+                        "what you search."),
+    Setting("commons_url", (), False, "str", "",
+            "discover", "Where openleads commons pull downloads company email formats from: an "
+                        "https URL or a file. Empty means the OpenLeads repository."),
     # Sender identity (the From header + how drafts are framed)
     Setting("sender_name", ("SENDER_NAME",), False, "str", "",
             "sender", "Your display name in the From header & signature."),
@@ -152,6 +188,13 @@ SCHEMA: tuple[Setting, ...] = (
             "sending", "Minimum seconds between sends (human-like pacing)."),
     Setting("send_delay_max", (), False, "int", 90,
             "sending", "Maximum seconds between sends."),
+    Setting("glass_box", (), False, "bool", True,
+            "sending", "End every cold email with how you found the address and why, and "
+                       "that \"stop\" or \"erase\" is all it takes (GDPR Article 14)."),
+    Setting("optout_lists", (), False, "str", "",
+            "sending", "Shared opt-out lists to check before every email (One Unsubscribe): "
+                       "https URLs or folders, comma-separated. Build one with openleads "
+                       "optout publish."),
     Setting("include_risky", (), False, "bool", False,
             "sending", "Allow sending to 'risky' (unverified) addresses. Off = safer."),
     Setting("approve_first_emails", (), False, "str", "auto",
@@ -180,8 +223,8 @@ SCHEMA: tuple[Setting, ...] = (
     Setting("webhook_url", ("OPENLEADS_WEBHOOK_URL",), False, "str", "",
             "integrations", "POST new leads/replies here as NDJSON (Zapier/Make/n8n)."),
     Setting("notify_webhook", ("OPENLEADS_NOTIFY_WEBHOOK",), False, "str", "",
-            "integrations", "POST a JSON alert here when a scheduled run fails "
-            "(Slack/Discord/ntfy webhook)."),
+            "integrations", "Slack, Discord, Teams or ntfy webhook: a morning digest of new "
+            "signals, and an alert when a scheduled run fails."),
     Setting("notion_token", ("NOTION_TOKEN",), True, "str", "",
             "integrations", "Notion integration token — enables export to a Notion database."),
     Setting("notion_database_id", ("NOTION_DATABASE_ID",), False, "str", "",

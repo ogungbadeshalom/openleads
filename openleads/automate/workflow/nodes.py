@@ -460,6 +460,161 @@ def run_reply(ctx, params, items):
     return {"out": out}
 
 
+def signal_role(detail: dict) -> str:
+    """The posting a hiring signal leads with: the first sales role, else the first."""
+    jobs = [j for j in (detail or {}).get("jobs") or [] if j.get("title")]
+    pick = next((j for j in jobs if j.get("sales")), jobs[0] if jobs else None)
+    if pick:
+        return pick["title"]
+    sales = [str(s) for s in (detail or {}).get("sales") or [] if s]
+    return sales[0] if sales else ""
+
+
+def signal_change(detail: dict) -> str:
+    """A stack signal's change in words: ``added Crisp`` or ``moved off Intercom``."""
+    detail = detail or {}
+    if detail.get("added"):
+        return f"added {detail['added'][0]}"
+    if detail.get("removed"):
+        return f"moved off {detail['removed'][0]}"
+    return ""
+
+
+def signal_site(detail: dict) -> str:
+    """The new name a launch signal leads with: ``careers.acme.com``."""
+    names = [n for n in (detail or {}).get("names") or [] if n.get("name")]
+    return names[0]["name"] if names else ""
+
+
+def signal_repo(detail: dict) -> str:
+    """The new repo a building signal leads with: ``agent-kit``."""
+    repos = [r for r in (detail or {}).get("repos") or [] if r.get("name")]
+    return repos[0]["name"] if repos else ""
+
+
+def signal_news(detail: dict) -> str:
+    """The story a news signal leads with, as words after "Saw Acme's ...":
+    ``Show HN for Hoglog`` or ``"Moving off DuckDB" on Hacker News``."""
+    stories = [s for s in (detail or {}).get("stories") or [] if s.get("item")]
+    return stories[0]["item"] if stories else ""
+
+
+def signal_phrase(kind: str, detail: dict) -> str:
+    """What changed, as words an email can use after "Saw ...": the ``{{signal}}``
+    template variable."""
+    if kind == "hiring":
+        role = signal_role(detail)
+        return f"you're hiring for {role}" if role else "you're hiring"
+    if kind == "stack":
+        change = signal_change(detail)
+        if change.startswith("added"):
+            return f"you just {change}"
+        return f"you {change}" if change else "you changed your stack"
+    if kind == "opening":
+        return "you just opened"
+    if kind == "launch":
+        site = signal_site(detail)
+        return f"you just set up {site}" if site else "you just set up a new site"
+    if kind == "building":
+        repo = signal_repo(detail)
+        return f"you just published {repo} on GitHub" if repo else "you just published a repo"
+    if kind == "news":
+        story = signal_news(detail)
+        return f"your {story}" if story else "you on Hacker News"
+    return ""
+
+
+def signal_fields(row: dict, detail: dict) -> dict:
+    """The fields a signal adds to each item (and each email's brief)."""
+    kind = row.get("kind") or ""
+    return {"signal": signal_phrase(kind, detail), "signal_title": row.get("title") or "",
+            "signal_kind": kind, "signal_evidence": row.get("evidence") or "",
+            "signal_role": signal_role(detail) if kind == "hiring" else "",
+            "signal_change": signal_change(detail) if kind == "stack" else "",
+            "signal_site": signal_site(detail) if kind == "launch" else "",
+            "signal_repo": signal_repo(detail) if kind == "building" else "",
+            "signal_news": signal_news(detail) if kind == "news" else ""}
+
+
+def _signal_text(row: dict, detail: dict) -> str:
+    """The words a Signal trigger's "only if it mentions" looks in."""
+    parts = [row.get("title") or "", detail.get("category") or ""]
+    parts += [str(x) for x in (detail.get("added") or []) + (detail.get("removed") or [])]
+    parts += [str(j.get("title") or "") for j in detail.get("jobs") or []]
+    parts += [f"{n.get('name') or ''} {n.get('hint') or ''}" for n in detail.get("names") or []]
+    parts += [f"{r.get('name') or ''} {r.get('description') or ''} {r.get('language') or ''}"
+              for r in detail.get("repos") or []]
+    parts += [str(s.get("title") or "") for s in detail.get("stories") or []]
+    if detail.get("sales") or any(j.get("sales") for j in detail.get("jobs") or []):
+        parts.append("sales")
+    return " ".join(parts).lower()
+
+
+@node("trigger.signal", "Signal", "Triggers", "activity",
+      "Fires for each new signal since the last run: a company in your workspace changed "
+      "its tools, posted new roles, set up a new site, published a repo or was on Hacker "
+      "News, or a place was added to the map. Company signals "
+      "pass on the contacts you've saved there; places pass on the business. Each item "
+      "carries {{signal}} for templates, like \"you're hiring for Account Executive\".",
+      params=[Param("kind", "Kind of signal", "select", "any",
+                    options=(("any", "Any signal"), ("hiring", "Hiring"),
+                             ("stack", "Stack change"), ("opening", "New on the map"),
+                             ("launch", "New site"), ("building", "New repos"),
+                             ("news", "On Hacker News"))),
+              Param("match", "Only if it mentions", "text", "", placeholder="sales, Intercom",
+                    help="Comma-separated; any one is enough. Empty for every signal."),
+              Param("lookback_days", "First run looks back", "number", 7, min=0, max=90,
+                    help="Days of signals the very first run picks up.")],
+      inputs=(), trigger=True, produces="leads", accepts="any", quiet_when_empty=True)
+def run_signal(ctx, params, items):
+    import json
+    key = f"since:{ctx.node['id']}"
+    now = ctx.timestamp()
+    since = ctx.state.get(key)
+    if since is None:
+        since = now - float(params.get("lookback_days") or 0) * 86400
+    kind = str(params.get("kind") or "any")
+    sql, args = "SELECT * FROM signals WHERE ts > ?", [float(since)]
+    if kind != "any":
+        sql += " AND kind=?"
+        args.append(kind)
+    rows = ctx.db.query(sql + " ORDER BY ts, id", tuple(args))
+    words = [w.strip().lower() for w in str(params.get("match") or "").split(",") if w.strip()]
+    out, seen, fired, nobody = [], set(), 0, []
+    for r in rows:
+        try:
+            detail = json.loads(r.get("detail") or "{}")
+        except ValueError:
+            detail = {}
+        if words and not any(w in _signal_text(r, detail) for w in words):
+            continue
+        fired += 1
+        extra = signal_fields(r, detail)
+        if r["kind"] == "opening":
+            out.append(lead_dict({"organization": r.get("name") or "", "domain": r.get("domain") or "",
+                                  "website": detail.get("website") or "",
+                                  "phone": detail.get("phone") or "",
+                                  "address": detail.get("address") or "", **extra}))
+            continue
+        domain = (r.get("domain") or "").lower()
+        people = ctx.db.query("SELECT * FROM leads WHERE domain=? OR email LIKE ? "
+                              "ORDER BY fit_score DESC LIMIT 50", (domain, f"%@{domain}"))
+        if not people:
+            nobody.append(r.get("name") or domain)
+        for p in people:
+            if p["email"] in seen:
+                continue
+            seen.add(p["email"])
+            out.append(lead_dict({**{k: v for k, v in p.items() if k != "data"}, **extra}))
+    if not ctx.test:
+        ctx.state[key] = max([float(since)] + [float(r["ts"]) for r in rows]) if rows else now
+    note = f"{fired} {'signal' if fired == 1 else 'signals'}, {len(out)} to act on"
+    if nobody:
+        note += f"; no saved contacts at {', '.join(nobody[:3])}"
+    ctx.note(note)
+    return {"out": out}
+
+
 # --------------------------------------------------------------------------- #
 # Leads                                                                        #
 # --------------------------------------------------------------------------- #

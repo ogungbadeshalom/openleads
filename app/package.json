@@ -1,6 +1,6 @@
 {
   "name": "openleads-app",
-  "version": "5.6.1",
+  "version": "5.28.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:demo": "VITE_OPENLEADS_DEMO=1 vite build --outDir ../site/demo --emptyOutDir && node demo/finish.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -30,6 +30,7 @@ from openleads.emails.resolve import find_email
 from openleads.insights import companysize, phones, titles
 from openleads.insights.company import fetch_profile
 from openleads.models import EmailResult, Entity, Lead, Query
+from openleads.outreach import outreach_txt
 from openleads.runreport import SearchReport
 from openleads.sources import get_source
 
@@ -216,6 +217,9 @@ def build_leads(query: Query, cache=None, db=None, on_progress: ProgressFn = _no
     # Without a persistent cache (``--no-cache``, or none passed) a run-scoped memo
     # still makes each URL a single fetch per run; nothing is written to disk.
     use_cache = cache if (query.use_cache and cache is not None) else MemoryCache()
+    if db is not None:
+        from openleads import commons
+        commons.refresh_if_stale(db)
     _http.clear_errors()
     budget = getattr(query, "budget", 0) or 0
     rep = report if report is not None else SearchReport()
@@ -252,6 +256,23 @@ def _run(query: Query, use_cache, db, on_progress: ProgressFn, budget,
             profiles[domain] = prof
         return prof
 
+    rules: dict = {}
+
+    def outreach_for(domain: str) -> dict:
+        """What ``domain``'s outreach.txt says, once per domain (same guard as profiles)."""
+        if not getattr(query, "company_profile", True) or not domain or is_free_provider(domain):
+            return {}
+        with plock:
+            if domain in rules:
+                return rules[domain]
+        if _concurrency.remaining() < PROFILE_RESERVE_SECONDS:
+            return {}
+        found = outreach_txt.lookup(domain, cache=use_cache or None)
+        summary = found.summary() if found else {}
+        with plock:
+            rules[domain] = summary
+        return summary
+
     # People at the same domain resolve one at a time, in stream order: each one
     # can teach the domain's email pattern to the next, so concurrent resolution
     # made emails and evidence depend on thread timing. It also means the second
@@ -264,10 +285,12 @@ def _run(query: Query, use_cache, db, on_progress: ProgressFn, budget,
                 res = find_email(entity.full_name, entity.domain, cache=use_cache,
                                  db=db, links=entity.links, deep=query.deep,
                                  known_email=entity.extra.get("public_email"))
-                prof = profile_for(entity.domain) if res.tier != "bad" else None
-            return res, prof
+                good = res.tier != "bad"
+                prof = profile_for(entity.domain) if good else None
+                rule = outreach_for(entity.domain) if good else {}
+            return res, prof, rule
         # Domain-less vertical (e.g. NPI): the public record is itself the value.
-        return EmailResult(**_DOMAINLESS), None
+        return EmailResult(**_DOMAINLESS), None, {}
 
     leads: list[Lead] = []
     state = {"scanned": 0, "with_domain": 0}
@@ -283,7 +306,7 @@ def _run(query: Query, use_cache, db, on_progress: ProgressFn, budget,
     def take(entity: Entity, outcome) -> None:
         """Fold one resolved entity into the results (tier gates, profile, filters)."""
         state["scanned"] += 1
-        result, profile = outcome
+        result, profile, rule = outcome
         if entity.domain:
             state["with_domain"] += 1
             if result.tier == "bad":   # no MX / disposable / unguessable
@@ -293,6 +316,8 @@ def _run(query: Query, use_cache, db, on_progress: ProgressFn, budget,
             rep.dropped["not_safe"] += 1
             return
         lead = apply_profile(entity_to_lead(entity, result), profile)
+        if rule:
+            lead.outreach = dict(rule)
         if not matches_filters(lead, query):
             rep.dropped["filtered"] += 1
             return
@@ -390,7 +415,7 @@ def _run(query: Query, use_cache, db, on_progress: ProgressFn, budget,
 
 
 def _outcome(fut):
-    """A finished resolve future's ``(EmailResult, profile)``, or None if it failed."""
+    """A finished resolve future's ``(EmailResult, profile, outreach)``, or None."""
     if fut.cancelled():
         return None
     try:

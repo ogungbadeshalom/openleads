@@ -133,6 +133,11 @@ export function openCompany(domain, { onClose, onChange } = {}) {
         <div class="card card--pad stack"><div class="row"><h3>Tech stack</h3><span class="spacer"></span><span class="faint">${a.technologies.length}</span></div>
           ${a.technologies.length ? `<div class="tags">${a.technologies.map((t) => `<a class="tag" href="#/companies?technologies=${encodeURIComponent(t)}">${esc(t)}</a>`).join("")}</div>`
             : '<span class="hint">Nothing detected yet.</span>'}</div></div>
+      ${(data.signals || []).length ? `<div class="card mt"><div class="card__head"><h3>Signals</h3><span class="faint">${data.signals.length}</span></div>
+        ${data.signals.map((s) => `<div class="list-row" style="display:flex;gap:12px;padding:9px 16px;align-items:baseline">
+          <span class="faint" style="width:104px;flex:none">${esc(s.label)}</span>
+          <div style="flex:1;min-width:0"><div class="t-strong">${esc(s.title)}</div><div class="hint">${esc(fmt.rel(s.ts))}</div></div>
+          ${s.evidence ? `<a class="btn btn--xs" href="${esc(s.evidence)}" target="_blank" rel="noopener noreferrer">${ico("external", "ico--sm")} Source</a>` : ""}</div>`).join("")}</div>` : ""}
       <div class="card mt"><div class="card__head"><h3>People</h3><span class="faint">${data.people.length}</span>
         <div class="actions"><a class="btn btn--xs" href="#/people?domain=${encodeURIComponent(a.domain)}">Open in People</a></div></div>
         ${data.people.length ? data.people.slice(0, 12).map((p) => `<a class="list-row" style="display:flex;padding:9px 16px" href="#/people/${encodeURIComponent(p.email)}">
@@ -156,7 +161,8 @@ export function openCompany(domain, { onClose, onChange } = {}) {
         <button class="btn btn--sm" data-a="profile">${ico("refresh")} ${a.profiled ? "Refresh profile" : "Profile website"}</button>
         <button class="btn btn--sm" data-a="list">${ico("list")} List</button>
         <button class="btn btn--sm" data-a="deal">${ico("deal")} Deal</button>
-        <a class="btn btn--sm" href="#/prospect?q=${encodeURIComponent("emails at " + a.domain)}">${ico("radar")} Find more people</a></div>
+        <a class="btn btn--sm" href="#/prospect?q=${encodeURIComponent("emails at " + a.domain)}">${ico("radar")} Find more people</a>
+        <a class="btn btn--sm" target="_top" href="/#/ask?q=${encodeURIComponent("find more like " + a.domain)}" title="Companies like this one: same kind of business, same place">${ico("spark")} Find more like this</a></div>
       <div class="tabs">${[["overview", "Overview"], ["activity", "Activity", data.timeline.length], ["deals", "Deals", data.deals.length]].map(([k, l, n]) =>
         `<button type="button" class="${tab === k ? "is-on" : ""}" data-tab="${k}">${l}${n ? ` <span class="cnt">${n}</span>` : ""}</button>`).join("")}</div></div>
       <div class="drawer__body">${body}</div>`;

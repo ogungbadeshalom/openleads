@@ -105,8 +105,10 @@ def search(db, filters: dict | None = None, sort: str = "people", direction: str
         f"{_SELECT} {where} ORDER BY {order} {direction}, a.domain ASC LIMIT ? OFFSET ?",
         (*params, per_page, (page - 1) * per_page))]
     lmap = listmod.lists_for_many(db, [r["domain"] for r in rows])
+    latest = _latest_signals(db, [r["domain"] for r in rows])
     for r in rows:
         r["lists"] = lmap.get(r["domain"], [])
+        r["signal"] = latest.get(r["domain"])
     return {"rows": rows, "total": total, "page": page, "per_page": per_page,
             "pages": max(1, -(-total // per_page))}
 
@@ -137,7 +139,23 @@ def get(db, domain: str) -> dict | None:
     return _decode(row) if row else None
 
 
+def _latest_signals(db, domains: list) -> dict:
+    """``{domain: {kind, label, title, ts}}``: each company's newest signal."""
+    from openleads import signals
+    if not domains:
+        return {}
+    marks = ",".join("?" for _ in domains)
+    out: dict = {}
+    for r in db.query(f"SELECT domain, kind, title, ts FROM signals WHERE domain IN ({marks}) "
+                      "ORDER BY ts DESC, id DESC", tuple(domains)):
+        if r["domain"] not in out:
+            out[r["domain"]] = {"kind": r["kind"], "title": r["title"], "ts": r["ts"],
+                                "label": signals.KINDS.get(r["kind"], r["kind"].title())}
+    return out
+
+
 def detail(db, domain: str) -> dict | None:
+    from openleads import signals
     from openleads.workspace import notes, people
     acc = get(db, domain)
     if not acc:
@@ -155,6 +173,7 @@ def detail(db, domain: str) -> dict | None:
                           "ORDER BY COALESCE(due, 9e18)", (domain,)),
         "timeline": activity.timeline(db, "company", domain, limit=100),
         "stages": [{"key": k, "label": lab} for k, lab, _ in ACCOUNT_STAGES],
+        "signals": signals.for_domain(db, domain, limit=10),
     }
 
 

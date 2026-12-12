@@ -271,6 +271,7 @@ def account_fields(lead: dict) -> dict:
         "instagram_url": socials.get("instagram", "") or "",
         "technologies": tech_column(lead.get("technologies")),
         "source": lead.get("source", "") or "",
+        "outreach": json.dumps(lead["outreach"], sort_keys=True) if lead.get("outreach") else "",
     }
 
 
@@ -281,9 +282,15 @@ def sync_account(conn, domain: str, lead: dict, now: float) -> None:
     if not domain or is_free_provider(domain):
         return
     vals = account_fields(lead)
+    if "outreach" not in column_names(conn, "accounts"):
+        vals.pop("outreach", None)                 # mid-upgrade: migration 7 adds it
     cols = list(vals)
-    fills = ", ".join(f"{c} = CASE WHEN COALESCE({c}, '') = '' THEN excluded.{c} ELSE {c} END"
-                      for c in cols)
+    # Blank fields fill in; outreach.txt is the company's current word, so a newer
+    # reading replaces an older one.
+    fills = ", ".join(
+        f"{c} = CASE WHEN excluded.{c} != '' THEN excluded.{c} ELSE {c} END" if c == "outreach"
+        else f"{c} = CASE WHEN COALESCE({c}, '') = '' THEN excluded.{c} ELSE {c} END"
+        for c in cols)
     conn.execute(
         f"INSERT INTO accounts (domain, {', '.join(cols)}, created, updated) "
         f"VALUES (?, {', '.join('?' for _ in cols)}, ?, ?) "
@@ -389,3 +396,52 @@ def _m6_warmup_and_sites(conn):
             published_url TEXT, created REAL, updated REAL
         )""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sites_lead ON sites (lead_email)")
+
+
+# --------------------------------------------------------------------------- #
+# v7: what each company's /.well-known/outreach.txt says (JSON), per account   #
+# --------------------------------------------------------------------------- #
+@register(7, "outreach.txt per account")
+def _m7_outreach_txt(conn):
+    add_columns(conn, "accounts", [("outreach", "TEXT DEFAULT ''")])
+
+
+@register(8, "the Commons: distinct people per learned format, and pulled formats")
+def _m8_commons(conn):
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS pattern_seen (
+            domain TEXT NOT NULL, pattern TEXT NOT NULL, who TEXT NOT NULL,
+            PRIMARY KEY (domain, pattern, who)
+        );
+        CREATE TABLE IF NOT EXISTS commons_formats (
+            domain TEXT NOT NULL, pattern TEXT NOT NULL, people INTEGER NOT NULL DEFAULT 0,
+            sources TEXT DEFAULT '', updated TEXT DEFAULT '',
+            PRIMARY KEY (domain, pattern)
+        );
+    """)
+
+
+@register(9, "signals: public change events with their evidence")
+def _m9_signals(conn):
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS signals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL, key TEXT NOT NULL UNIQUE,
+            domain TEXT DEFAULT '', name TEXT DEFAULT '', title TEXT NOT NULL,
+            detail TEXT DEFAULT '{}', evidence TEXT DEFAULT '',
+            ts REAL NOT NULL, seen INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_signals_ts ON signals (ts);
+    """)
+
+
+@register(10, "the ledger: a hash-chained record of what was sent, held and done")
+def _m10_ledger(conn):
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS ledger (
+            id INTEGER PRIMARY KEY,
+            ts INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
+            summary TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
+            detail_hash TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL
+        );
+    """)

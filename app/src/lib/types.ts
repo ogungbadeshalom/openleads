@@ -22,6 +22,7 @@ export interface Draft {
   created: number;
   name?: string;
   organization?: string;
+  footer?: string;
 }
 
 export interface Task {
@@ -59,19 +60,51 @@ export interface Briefing {
   counts: Counts;
 }
 
+export interface Buyer {
+  who: string;
+  search: string;
+  /** The words on the site that point to this buyer, copied exactly. */
+  quote: string;
+  needs_place: boolean;
+}
+
 export interface Plan {
   text: string;
-  kind: "find" | "workflow" | "unsupported";
+  kind: "find" | "workflow" | "unsupported" | "customers";
   steps: string[];
   confirm: boolean;
   suggestion: string;
   schedule: string;
   by: string;
   needs_yes: boolean;
+  /** "customers" plans: the site read, who buys from it, and anything to know. */
+  site?: string;
+  /** A lookalike plan: buyers holds what kind of business the site is. */
+  like?: boolean;
+  product?: string;
+  buyers?: Buyer[];
+  notes?: string[];
+}
+
+/** A customer a site names on its own pages ("who uses linear.app"). */
+export interface NamedCompany {
+  name: string;
+  domain: string;
+  found: "case study" | "logo" | "testimonial" | string;
+  source: string;
+  context: string;
+  domain_from: string;
+}
+
+export interface NamedResult {
+  site: string;
+  names: NamedCompany[];
+  pages: string[];
+  error: string;
 }
 
 export type PlanReply =
-  | { kind: "answer"; answer: string }
+  | { kind: "answer"; answer: string; named?: NamedResult }
   | { kind: "plan"; id: string; plan: Plan; runnable: boolean };
 
 export interface RunResult {
