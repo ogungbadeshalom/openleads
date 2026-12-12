@@ -1,5 +1,9 @@
 # Automatic fork sync: merge Samyrrrrrr990/openleads into this fork nightly.
-# Clean merges auto-land; conflicts open an issue (never force-pushed over).
+# Clean merges auto-land; the only expected conflicts are the nightly benchmark
+# artifacts (BENCHMARK.md + bench/latest.json) that BOTH repos auto-commit —
+# those resolve to upstream's copy (the fork's own bench run rewrites them next
+# night anyway). fork-sync.yml itself is always kept local. Real code conflicts
+# still open an issue and abort (never force-pushed over).
 name: Sync fork from upstream
 on:
   schedule:
@@ -17,6 +21,11 @@ jobs:
         with:
           ref: 'main'
           fetch-depth: 0
+      # git merge needs an identity to create a merge commit; the runner has none.
+      - name: Set git identity
+        run: |
+          git config user.name "Shalom Ogungbade"
+          git config user.email "badeshalom@gmail.com"
       - name: Add upstream
         run: |
           git remote add upstream https://github.com/Samyrrrrrr990/openleads.git || true
@@ -28,8 +37,21 @@ jobs:
           elif git merge --no-edit upstream/main; then
             echo "merged"
           else
-            git merge --abort
-            echo "conflict=true" >> "$GITHUB_ENV"
+            # Expected case: nightly bench artifacts written by both sides.
+            # Bench data is regenerated nightly — prefer upstream's copy, keep
+            # our fork-sync.yml, and refuse to continue if OTHER files conflict.
+            OTHER_CONFLICTS=$(git diff --name-only --diff-filter=U | grep -vE '^(BENCHMARK\.md|bench/latest\.json)$' | tr '\n' ' ')
+            if [ -z "$OTHER_CONFLICTS" ]; then
+              echo "resolving benchmark artifacts to upstream (both sides rewrite them nightly)"
+              git checkout --theirs BENCHMARK.md bench/latest.json
+              git add BENCHMARK.md bench/latest.json
+              git commit --no-edit
+              echo "merged (bench files from upstream)"
+            else
+              git merge --abort
+              echo "conflict=true" >> "$GITHUB_ENV"
+              echo "REAL_CONFLICTS=$OTHER_CONFLICTS" >> "$GITHUB_ENV"
+            fi
           fi
       - name: Push
         if: env.conflict != 'true'
