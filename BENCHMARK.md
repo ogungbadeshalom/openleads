@@ -1,27 +1,27 @@
-# OpenLeads live benchmark — v5.28.0 · 2026-12-24
+# OpenLeads live benchmark — v5.28.0 · 2026-12-25
 
 13 real queries, 10 leads asked for each, run against the live public sources (no mocks).
 
-- **Queries with results:** 12/13
-- **Fill rate:** 76% of requested leads returned
-- **Evidence-backed emails:** 50% (published, server-confirmed, or built from a pattern seen at that domain)
+- **Queries with results:** 13/13
+- **Fill rate:** 90% of requested leads returned
+- **Evidence-backed emails:** 74% (published, server-confirmed, or built from a pattern seen at that domain)
 - **Junk names:** 0% of people failed the person-name check
-- **Median time per query:** 16.3s
+- **Median time per query:** 40.8s
 
 | Query | Leads | People | Found | Pattern | Guessed | Junk | Seconds | Notes |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| dentists in Austin | 10 | 7 | 3 | 0 | 7 | 0 | 26.4 |  |
-| marketing agencies in Miami | 9 | 7 | 2 | 0 | 7 | 0 | 10.1 | local: degraded — overpass→nominatim (all mirrors paused after recent failures) |
-| law firms in London | 4 | 1 | 3 | 0 | 1 | 0 | 11.3 | edgar: failed — www.sec.gov: HTTP 403 (rate-limited or forbidden) |
-| accountants in Toronto | 7 | 6 | 1 | 0 | 6 | 0 | 20.5 | local: degraded — overpass→nominatim (all mirrors paused after recent failures) |
-| software companies in Berlin | 10 | 2 | 8 | 0 | 2 | 0 | 17.7 |  |
-| gyms in Sydney | 10 | 3 | 7 | 0 | 3 | 0 | 37.4 |  |
-| fintech founders | 10 | 8 | 2 | 0 | 8 | 0 | 16.6 |  |
-| AI startup founders | 10 | 7 | 3 | 0 | 7 | 0 | 11.4 |  |
-| rust developers in Berlin | 10 | 10 | 6 | 0 | 4 | 0 | 5.0 |  |
-| machine learning researchers | 0 | 0 | 0 | 0 | 0 | 0 | 16.3 | openalex: failed — api.openalex.org: HTTP 429 (rate-limited) |
-| emails at stripe.com | 3 | 2 | 1 | 0 | 2 | 0 | 1.4 | sources ran out of results |
-| real estate agents in Chicago | 8 | 3 | 7 | 1 | 0 | 0 | 34.6 | local: degraded — overpass.private.coffee: HTTP 504 (gateway timeout) |
-| plumbers in Denver | 8 | 3 | 5 | 0 | 3 | 0 | 11.4 | local: degraded — overpass-api.de: HTTP 502 |
+| dentists in Austin | 10 | 4 | 6 | 0 | 4 | 0 | 29.4 |  |
+| marketing agencies in Miami | 10 | 7 | 6 | 0 | 4 | 0 | 12.1 |  |
+| law firms in London | 10 | 3 | 10 | 0 | 0 | 0 | 40.0 |  |
+| accountants in Toronto | 6 | 1 | 5 | 0 | 1 | 0 | 60.0 | local: degraded — overpass-api.de: timed out |
+| software companies in Berlin | 10 | 1 | 9 | 0 | 1 | 0 | 60.0 |  |
+| gyms in Sydney | 10 | 5 | 8 | 0 | 2 | 0 | 48.4 |  |
+| fintech founders | 10 | 8 | 4 | 0 | 6 | 0 | 27.2 |  |
+| AI startup founders | 10 | 7 | 7 | 0 | 3 | 0 | 40.8 |  |
+| rust developers in Berlin | 10 | 10 | 7 | 0 | 3 | 0 | 52.6 |  |
+| machine learning researchers | 10 | 10 | 4 | 4 | 2 | 0 | 44.9 |  |
+| emails at stripe.com | 3 | 2 | 1 | 0 | 2 | 0 | 4.0 | sources ran out of results |
+| real estate agents in Chicago | 10 | 4 | 10 | 0 | 0 | 0 | 28.6 |  |
+| plumbers in Denver | 8 | 3 | 5 | 0 | 3 | 0 | 59.3 | local: degraded — overpass-api.de: timed out |
 
 Reproduce: `openleads bench`. Numbers vary run to run because the sources are live.
